@@ -1,0 +1,115 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "extraKnownMarketplaces": {
+    "pathable": {
+      "source": {
+        "source": "github",
+        "repo": "PathableAI-org/agent-plugins",
+        "ref": "e79d9357d0e8f1d2934e8c0838e2ba0a789645d3"
+      }
+    }
+  },
+  "enabledPlugins": {
+    "pathable-engineering@pathable": true,
+    "pathable-context@pathable": true,
+    "effect@pathable": true
+  },
+  "hooks": {
+    "SessionStart": [
+      {
+        "matcher": "startup|resume",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/scripts/claude/plugin-pin-hook.ts\"",
+            "timeout": 300
+          }
+        ]
+      }
+    ]
+  },
+  "permissions": {
+    "allow": [
+      "Bash(git status *)",
+      "Bash(git diff *)",
+      "Bash(git log *)",
+      "Bash(git show *)",
+      "Bash(git blame *)",
+      "Bash(git ls-files *)",
+      "Bash(git rev-parse *)",
+      "Bash(git merge-base *)",
+      "Bash(git worktree list *)",
+      "Bash(pnpm build)",
+      "Bash(pnpm typecheck)",
+      "Bash(pnpm lint)",
+      "Bash(pnpm format:check)",
+      "Bash(pnpm test)",
+      "Bash(pnpm test *)",
+      "Bash(pnpm check:unused)",
+      "Bash(pnpm check:health)",
+      "Bash(pnpm check:changes)",
+      "Bash(pnpm check:packages)",
+      "Bash(pnpm check:task)",
+      "Bash(pnpm changeset status)",
+      "Bash(gh api *pulls/*/ccr/ready_for_review*)",
+      "Bash(gh api *pulls/*/ccr/convert_to_draft*)",
+      "Bash(gh api -X PUT repos/PathableAI-org/PathAble-TS/pulls/*/merge-async -f merge_action=merge_queue)"
+    ],
+    "ask": [
+      "Bash(gh pr merge *)",
+      "Bash(gh api *pulls/*/merge)",
+      "Bash(gh api *pulls/*/merge *)",
+      "Bash(git push --delete *)",
+      "Bash(git push * --delete *)",
+      "Bash(git push -d *)",
+      "Bash(git push * -d *)",
+      "Bash(git push * :*)",
+      "Bash(git push * --tags*)",
+      "Edit(/oxlint.config.ts)",
+      "Edit(/lint/**)",
+      "Edit(/scripts/**)",
+      "Edit(**/tsconfig*.json)",
+      "Edit(/.fallowrc.json)",
+      "Edit(/dprint.json)",
+      "Edit(/lint-staged.config.js)",
+      "Edit(/vitest.config.ts)",
+      "Edit(/.husky/**)",
+      "Edit(/.github/workflows/**)",
+      "Edit(/.claude/settings.json)"
+    ],
+    "deny": [
+      "Bash(git push --force *)",
+      "Bash(git push * --force)",
+      "Bash(git push * --force *)",
+      "Bash(git push -f *)",
+      "Bash(git push * -f)",
+      "Bash(git push * -f *)",
+      "Bash(git push * +*)",
+      "Bash(git push --mirror *)",
+      "Bash(git push * --mirror *)",
+      "Bash(git commit * --no-verify*)",
+      "Bash(git push * --no-verify*)",
+      "Bash(git reset --hard *)",
+      "Bash(git reset * --hard)",
+      "Bash(git reset * --hard *)",
+      "Bash(gh repo delete *)",
+      "Bash(gh api *auto_merge*)",
+      "Bash(curl *auto_merge*)",
+      "Bash(gh api *enablePullRequestAutoMerge*)",
+      "mcp__github__enable_pr_auto_merge",
+      "Bash(npm publish *)",
+      "Bash(pnpm publish *)",
+      "Bash(pnpm changeset publish *)",
+      "Bash(env)",
+      "Bash(printenv *)",
+      "Bash(set)",
+      "Bash(export)",
+      "Bash(export -p)",
+      "Read(//proc/*/environ)",
+      "Read(**/*.pem)",
+      "Read(**/*.key)",
+      "Read(.env)",
+      "Read(.env.*)"
+    ]
+  }
+}

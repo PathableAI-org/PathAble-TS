@@ -33,6 +33,7 @@ Run these from the repository root. They cover the root tooling and every packag
 | `pnpm check:health`   | Reports functions over the complexity limits with Fallow                               |
 | `pnpm check:changes`  | Audits the changes on your branch with Fallow                                          |
 | `pnpm check:packages` | Packs each public package, checks it, then installs and imports it in an empty project |
+| `pnpm check:task`     | Builds, then runs every check above at once                                            |
 | `pnpm changeset`      | Records a change to a published package for its next release                           |
 
 Run `pnpm build` before `pnpm lint` and `pnpm typecheck` when a package uses another package, because they read its
@@ -42,74 +43,23 @@ CI runs the same checks on every pull request. `CI result` passes only when all 
 
 ## Adding a package
 
-Create `packages/<name>/` with these files:
+[The package rules](.agents/package-rules.md#a-new-package) list the files a package needs, and say what belongs here. In
+short, a package is useful to a second project as it is, ships ES modules only, and has `effect` as a peer dependency.
 
-- `package.json`:
+## Working with agents
 
-  ```json
-  {
-    "name": "@pathableai/<name>",
-    "version": "0.0.0",
-    "description": "What it is for, in one sentence",
-    "license": "Unlicense",
-    "repository": {
-      "type": "git",
-      "url": "git+https://github.com/PathableAI-org/PathAble-TS.git",
-      "directory": "packages/<name>"
-    },
-    "type": "module",
-    "sideEffects": false,
-    "exports": {
-      ".": { "types": "./dist/index.d.ts", "default": "./dist/index.js" }
-    },
-    "files": ["dist"],
-    "scripts": {
-      "build": "tsc -p tsconfig.build.json",
-      "typecheck": "tsc --noEmit -p tsconfig.json"
-    },
-    "peerDependencies": { "effect": "^4.2.0" },
-    "devDependencies": {
-      "@effect/vitest": "catalog:effect",
-      "effect": "catalog:effect",
-      "vitest": "catalog:"
-    },
-    "engines": { "node": ">=24" }
-  }
-  ```
+Claude Code sessions load [`AGENTS.md`](AGENTS.md) and [`.claude/settings.json`](.claude/settings.json), which enables
+the `pathable-engineering`, `pathable-context` and `effect` plugins from PathAble's
+[agent-plugins](https://github.com/PathableAI-org/agent-plugins) marketplace at one pinned commit. A change usually goes
+through three steps:
 
-- `tsconfig.json`:
+1. `/pathable-engineering:grill-me` settles the plan with you.
+2. `/pathable-engineering:to-epic` files it as an issue.
+3. `/pathable-engineering:orchestrate <issue URL>` builds, checks and reviews it, and opens one pull request.
 
-  ```json
-  {
-    "extends": "../../tsconfig.base.json",
-    "include": ["src/**/*.ts", "tests/**/*.ts"]
-  }
-  ```
-
-- `tsconfig.build.json`:
-
-  ```json
-  {
-    "extends": "../../tsconfig.base.json",
-    "compilerOptions": {
-      "noEmit": false,
-      "noEmitOnError": true,
-      "declaration": true,
-      "rootDir": "src",
-      "outDir": "dist",
-      "sourceMap": true
-    },
-    "include": ["src/**/*.ts"]
-  }
-  ```
-
-- `src/index.ts`, the public exports. Relative imports end in `.js`.
-- `tests/`, with files named `*.test.ts`.
-- `README.md`, which says what the package is for, who uses it and how, and `LICENSE`, a copy of the root one.
-
-A package ships ES modules only. `effect` is a peer dependency, so the consumer's program has one copy of it. To use
-another package from this repository, declare it as `"@pathableai/<other>": "workspace:^"`. Then list the package
-under [Packages](#packages).
+Agents merge routine pull requests themselves once the checks and reviews are clean. A person approves new packages,
+breaking changes, runtime dependencies, and changes to checks or guardrails, and merges every release.
+[The merge rules](.agents/git-workflow.md#merge-class) have the full list.
 
 ## License
 

@@ -1,8 +1,10 @@
 {
   "$schema": "./node_modules/fallow/schema.json",
   "minimumVersion": "3.34.1",
+  // Claude Code runs the hook, from .claude/settings.json.
+  "entry": ["scripts/claude/plugin-pin-hook.ts"],
   "ignorePatterns": ["**/dist/**", "**/coverage/**"],
-  "ignoreBinaries": ["dprint", "fallow", "tsc"],
+  "ignoreBinaries": ["claude", "dprint", "fallow", "tsc"],
   // scripts/check-packages.ts runs both as commands, which Fallow does not see.
   "ignoreDependencies": ["@arethetypeswrong/cli", "publint"],
   // Fallow reports an unused export tagged @internal, @alpha or @beta like any other. By default those tags hide it.
