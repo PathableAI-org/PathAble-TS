@@ -46,6 +46,24 @@ CI runs the same checks on every pull request. `CI result` passes only when all 
 [The package rules](.agents/package-rules.md#a-new-package) list the files a package needs, and say what belongs here. In
 short, a package is useful to a second project as it is, ships ES modules only, and has `effect` as a peer dependency.
 
+## Releasing
+
+Changesets that land on `main` make the release workflow open or update a `ci: version packages` pull request. Merge it
+to release, then approve the `npm` environment deployment. Each package is published at its own version, and gets its own
+tag and GitHub release.
+
+A new package needs one manual step from an npm maintainer of `@pathableai` before its first release, because npm sets up
+[trusted publishing](https://docs.npmjs.com/trusted-publishers) only for a package that exists. From the root, with the
+package at version `0.0.0`:
+
+```sh
+pnpm install && pnpm build
+pnpm --filter @pathableai/<name> publish --access public
+npm trust github @pathableai/<name> --file release.yml --repo PathableAI-org/PathAble-TS --env npm --allow-publish
+```
+
+Then release within two days: npm drops a trusted publisher that has not published by then.
+
 ## Working with agents
 
 Claude Code sessions load [`AGENTS.md`](AGENTS.md) and [`.claude/settings.json`](.claude/settings.json), which enables

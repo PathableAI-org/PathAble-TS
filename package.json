@@ -16,6 +16,7 @@
     "check:packages": "node scripts/check-packages.ts",
     "check:task": "pnpm build && pnpm --no-bail run \"/^(format:check|lint|typecheck|test|check:unused|check:health|check:changes|check:packages)$/\"",
     "changeset": "changeset",
+    "release": "pnpm build && pnpm check:packages && changeset publish",
     "prepare": "husky"
   },
   "devDependencies": {

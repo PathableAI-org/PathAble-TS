@@ -1,0 +1,96 @@
+name: Release
+
+on:
+  push:
+    branches: [main]
+
+# One release run at a time, so two merges never publish at once.
+concurrency:
+  group: release
+
+permissions:
+  contents: read
+
+jobs:
+  # Opens or updates the `ci: version packages` pull request while changesets are pending. Otherwise it works out whether
+  # `main` holds a version that npm does not have. It needs no approval, so ordinary merges never wait on a person.
+  version:
+    name: Version packages
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      pull-requests: write
+    outputs:
+      publish: ${{ steps.unpublished.outputs.publish }}
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+      - name: Set up Node.js and install dependencies
+        uses: ./.github/actions/setup-node-pnpm
+      - name: Find pending changesets
+        id: pending
+        run: |
+          count=$(find .changeset -name '*.md' ! -name README.md | wc -l)
+          echo "Pending changesets: $count"
+          echo "count=$count" >> "$GITHUB_OUTPUT"
+      - name: Open or update the version pull request
+        if: steps.pending.outputs.count != '0'
+        uses: changesets/action@8e7ff653316c02f4d48119ea3c54515d9625d65a # v2.2.0
+        with:
+          version-script: pnpm changeset version
+          commit-message: "ci: version packages"
+          pr-title: "ci: version packages"
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          HUSKY: "0"
+      - name: Find versions that npm does not have
+        id: unpublished
+        if: steps.pending.outputs.count == '0'
+        # A package at 0.0.0 has had no release yet: its first changeset sets its first version.
+        run: |
+          shopt -s nullglob
+          publish=false
+          for manifest in packages/*/package.json; do
+            read -r name version private < <(jq -r '[.name, .version, .private // false] | join(" ")' "$manifest")
+            if [ "$private" = "true" ] || [ "$version" = "0.0.0" ]; then
+              continue
+            fi
+            if [ -n "$(npm view "$name@$version" version 2> /dev/null)" ]; then
+              echo "$name@$version is on npm"
+            else
+              echo "$name@$version is not on npm yet"
+              publish=true
+            fi
+          done
+          echo "publish=$publish" >> "$GITHUB_OUTPUT"
+
+  # Publishes the versions that npm lacks. The `npm` environment requires a person's approval.
+  publish:
+    name: Publish to npm
+    needs: version
+    if: needs.version.outputs.publish == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: npm
+    permissions:
+      contents: write
+      # npm trusted publishing exchanges this for a short-lived token, so the repository stores no npm token.
+      id-token: write
+      pull-requests: write
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+      - name: Set up Node.js and install dependencies
+        uses: ./.github/actions/setup-node-pnpm
+      - name: Build, check and publish
+        uses: changesets/action@8e7ff653316c02f4d48119ea3c54515d9625d65a # v2.2.0
+        with:
+          publish-script: pnpm release
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          HUSKY: "0"
