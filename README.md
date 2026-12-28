@@ -48,9 +48,9 @@ short, a package is useful to a second project as it is, ships ES modules only, 
 
 ## Releasing
 
-Changesets that land on `main` make the release workflow open or update a `ci: version packages` pull request. Merge it
-to release, then approve the `npm` environment deployment. Each package is published at its own version, and gets its own
-tag and GitHub release.
+Changesets that land on `main` make the release workflow open or update a `ci: version packages` pull request. Merging
+it approves the release: the workflow then publishes to npm. Each package is published at its own version, and gets its
+own tag and GitHub release.
 
 A new package needs one manual step from an npm maintainer of `@pathableai` before its first release, because npm sets up
 [trusted publishing](https://docs.npmjs.com/trusted-publishers) only for a package that exists. From the root, with the
