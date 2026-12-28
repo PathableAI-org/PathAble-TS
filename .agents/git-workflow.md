@@ -56,6 +56,17 @@ carries a changeset in `.changeset/`. Tests, root tooling and agent guidance nee
   says what to write instead.
 - A change that alters what a pending changeset describes edits or deletes that changeset.
 
+## Releases
+
+- When changesets land on `main`, `.github/workflows/release.yml` opens or updates the `ci: version packages` pull
+  request. A person merges it, then approves the `npm` environment deployment that publishes. An agent does neither.
+- Each package releases on its own version. The pull request bumps only packages with a changeset, and packages here
+  that depend on them.
+- npm accepts a trusted publisher only for a package that already exists, so a person publishes a new package's `0.0.0`
+  by hand once and then sets up trusted publishing. The root `README.md` has the steps. When a task adds a package, list
+  this for the person in the pull request.
+- Never run a publish command, and never store an npm token.
+
 ## Plugin pin
 
 `.claude/settings.json` pins the `pathable` marketplace to the full SHA of one agent-plugins commit on its `main`. To
