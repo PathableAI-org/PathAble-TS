@@ -1,32 +1,58 @@
 {
-  "$schema": "https://raw.githubusercontent.com/fallow-rs/fallow/main/schema.json",
-  "entry": [
-    "src/index.{ts,tsx,js,jsx}",
-    "src/main.{ts,tsx,js,jsx}"
-  ],
-  "workspaces": {
-    "packages": [
-      "packages/*"
-    ]
+  "$schema": "./node_modules/fallow/schema.json",
+  "minimumVersion": "3.34.1",
+  "ignorePatterns": ["**/dist/**", "**/coverage/**"],
+  "ignoreBinaries": ["dprint", "fallow", "tsc"],
+  // scripts/check-packages.ts runs both as commands, which Fallow does not see.
+  "ignoreDependencies": ["@arethetypeswrong/cli", "publint"],
+  // Fallow reports an unused export tagged @internal, @alpha or @beta like any other. By default those tags hide it.
+  "keepExportTags": ["public"],
+  "typeAware": {
+    "enabled": true,
+    "projects": ["tsconfig.json"],
+    "require": "best-effort"
   },
-  "dynamicallyLoaded": [
-    "**/tsdown.config.ts",
-    "tsdown.base.config.mjs",
-    "packages/vite/example/src/entry-client.tsx",
-    "packages/vite/example/src/entry-server.tsx",
-    "packages/vite/example/vite.config.ts"
-  ],
-  "ignorePatterns": [
-    ".github/*",
-    "packages/vite/example/public/**"
-  ],
-  "ignoreDependencies": [
-    "bun"
-  ],
   "duplicates": {
-    "minOccurrences": 3
+    "mode": "semantic"
   },
+  "similarCode": {
+    "ignore": ["**/dist/**", "**/coverage/**"]
+  },
+  "health": {
+    "maxCyclomatic": 10,
+    "maxCognitive": 10,
+    "maxCrap": 30,
+    "maxUnitSize": 60,
+    "suggestInlineSuppression": false
+  },
+  // CRAP is off for check tooling, which gets no durable tests by default, so CRAP's coverage term would fail it for
+  // having none. The cyclomatic, cognitive and unit-size ceilings still apply there.
+  "overrides": [
+    {
+      "files": ["scripts/**"],
+      "rules": { "complexity-crap": "off" }
+    }
+  ],
   "rules": {
-    "unused-dependencies": "warn"
-  }
+    "complexity-cyclomatic": "error",
+    "complexity-cognitive": "error",
+    "complexity-crap": "error",
+    "private-type-leaks": "error",
+    "require-suppression-reason": "error",
+    "unused-dependencies": "error"
+  },
+  "framework": [
+    {
+      "name": "dprint-npm-plugins",
+      "enablers": ["dprint"],
+      "configPatterns": ["dprint.json"],
+      "toolingDependencies": ["@dprint/typescript", "@dprint/json", "@dprint/markdown", "dprint-plugin-yaml"]
+    },
+    {
+      "name": "effect-tsgo-schema",
+      "enablers": ["@effect/tsgo"],
+      "configPatterns": ["tsconfig.base.json"],
+      "toolingDependencies": ["@effect/tsgo"]
+    }
+  ]
 }

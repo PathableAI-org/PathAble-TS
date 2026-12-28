@@ -1,8 +1,9 @@
 {
   "extends": "./tsconfig.base.json",
-  "include": [],
-  "references": [
-    { "path": "packages/hipaa" },
-    { "path": "packages/vite" }
-  ]
+  "compilerOptions": {
+    "allowImportingTsExtensions": true,
+    "erasableSyntaxOnly": true,
+    "resolveJsonModule": true
+  },
+  "include": ["*.config.ts", "lint/**/*.ts", "scripts/**/*.ts"]
 }

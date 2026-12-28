@@ -144,5 +144,3 @@ vite.config.ts.timestamp-*
 
 .fallow/
 
-scratchpad/*
-!scratchpad/.keep
