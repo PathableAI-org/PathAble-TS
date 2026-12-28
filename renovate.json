@@ -1,13 +1,104 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "extends": ["config:recommended"],
+  "extends": [
+    "config:recommended",
+    ":dependencyDashboard",
+    ":combinePatchMinorReleases",
+    "helpers:pinGitHubActionDigests",
+    "schedule:nonOfficeHours"
+  ],
+  "timezone": "America/New_York",
   "automerge": true,
+  "automergeType": "pr",
+  "automergeStrategy": "squash",
+  // GitHub performs the automerge, so it goes through the merge queue on main.
+  "platformAutomerge": true,
+  "ignoreTests": false,
+  "enabledManagers": ["npm", "github-actions", "nodenv"],
+  "labels": ["dependencies", "renovate"],
+  "prConcurrentLimit": 8,
+  "prHourlyLimit": 2,
+  "rebaseWhen": "behind-base-branch",
+  "separateMajorMinor": true,
+  "lockFileMaintenance": {
+    "enabled": true,
+    "schedule": ["* 0-4 * * 6"]
+  },
+  "vulnerabilityAlerts": {
+    "labels": ["dependencies", "renovate", "security"]
+  },
   "packageRules": [
     {
-      "description": "Group Effect ecosystem dependencies and require manual review",
-      "matchPackagePrefixes": ["@effect/", "effect"],
-      "groupName": "effect-ecosystem",
+      "description": "Wait for pnpm's one-day cooldown, including companion package publication lag, and deduplicate the resulting lockfile.",
+      "matchManagers": ["npm"],
+      "minimumReleaseAge": "1 day",
+      "minimumReleaseAgeBuffer": "1 hour",
+      "internalChecksFilter": "strict",
+      "postUpdateOptions": ["pnpmDedupe"]
+    },
+    {
+      "description": "Lock file maintenance has no release timestamp, so Renovate's minimum release age check would block automerge. pnpm's own minimumReleaseAge enforces the cooldown.",
+      "matchUpdateTypes": ["lockFileMaintenance"],
+      "minimumReleaseAge": null
+    },
+    {
+      "description": "Pin development tools and the workspace catalog to exact versions.",
+      "matchManagers": ["npm"],
+      "matchDepTypes": ["devDependencies", "pnpm.catalog.effect"],
+      "rangeStrategy": "pin"
+    },
+    {
+      "description": "Group non-major development tool updates.",
+      "matchManagers": ["npm"],
+      "matchDepTypes": ["devDependencies"],
+      "matchUpdateTypes": ["minor", "patch", "digest", "pin"],
+      "groupName": "development tools"
+    },
+    {
+      "description": "Keep Effect and @effect/* updates coordinated.",
+      "matchManagers": ["npm"],
+      "matchPackageNames": ["effect", "/^@effect\\//"],
+      "matchUpdateTypes": ["minor", "patch", "digest", "pin"],
+      "groupName": "effect ecosystem"
+    },
+    {
+      "description": "Each @effect/tsgo release supports only listed TypeScript and oxlint versions, so they move together.",
+      "matchManagers": ["npm"],
+      "matchPackageNames": ["@effect/tsgo", "oxlint", "oxlint-tsgolint", "typescript"],
+      "matchUpdateTypes": ["minor", "patch", "digest", "pin"],
+      "groupName": "lint toolchain"
+    },
+    {
+      "description": "A published package's runtime and peer ranges are its contract: a person approves the change.",
+      "matchManagers": ["npm"],
+      "matchFileNames": ["packages/*/package.json"],
+      "matchDepTypes": ["dependencies", "peerDependencies", "optionalDependencies"],
+      "rangeStrategy": "replace",
       "automerge": false
+    },
+    {
+      "description": "A person approves major updates.",
+      "matchUpdateTypes": ["major"],
+      "automerge": false
+    },
+    {
+      "description": "Group non-major GitHub Action updates.",
+      "matchManagers": ["github-actions"],
+      "matchUpdateTypes": ["minor", "patch", "digest", "pin", "pinDigest"],
+      "groupName": "github actions"
+    },
+    {
+      "description": "Keep the Node version and its types together.",
+      "matchManagers": ["nodenv", "npm"],
+      "matchPackageNames": ["node", "@types/node"],
+      "groupName": "node runtime",
+      "separateMajorMinor": false
+    },
+    {
+      "description": "Preserve the Node engine minimum instead of pinning it to an exact version.",
+      "matchManagers": ["npm"],
+      "matchDepTypes": ["engines"],
+      "rangeStrategy": "replace"
     }
   ]
 }

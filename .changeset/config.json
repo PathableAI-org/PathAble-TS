@@ -1,10 +1,8 @@
 {
-  "$schema": "https://unpkg.com/@changesets/config@3.0.2/schema.json",
+  "$schema": "https://unpkg.com/@changesets/config@4.0.0/schema.json",
   "changelog": [
     "@changesets/changelog-github",
-    {
-      "repo": "PathableAI-org/PathAble-TS"
-    }
+    { "repo": "PathableAI-org/PathAble-TS", "disableThanks": true }
   ],
   "commit": false,
   "fixed": [],
@@ -12,5 +10,6 @@
   "access": "public",
   "baseBranch": "main",
   "updateInternalDependencies": "patch",
+  "bumpVersionsWithWorkspaceProtocolOnly": true,
   "ignore": []
 }

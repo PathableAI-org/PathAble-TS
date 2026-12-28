@@ -1,10 +1,22 @@
 packages:
-  - packages/*
+  - "packages/*"
+
+disallowWorkspaceCycles: true
+
+# The versions every package develops and tests against. A package's own peer range says what it supports.
+catalog:
+  vitest: 5.1.2
+catalogs:
+  effect:
+    "@effect/vitest": "4.2.2"
+    effect: "4.2.2"
+
+# Enforce the same one-day cooldown locally and in CI.
+minimumReleaseAge: 1440
+minimumReleaseAgeExcludePrune: true
+strictPeerDependencies: true
+saveExact: true
+
 allowBuilds:
-  "@parcel/watcher": true
-  bun: true
+  # dprint installs its platform-specific formatter executable.
   dprint: true
-  esbuild: true
-  msgpackr-extract: true
-minimumReleaseAgeExclude:
-  - "@effect/language-service@0.87.1"
