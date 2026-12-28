@@ -67,7 +67,8 @@ jobs:
           done
           echo "publish=$publish" >> "$GITHUB_OUTPUT"
 
-  # Publishes the versions that npm lacks. The `npm` environment requires a person's approval.
+  # Publishes the versions that npm lacks, with no further approval: a person approves a release by merging the version
+  # pull request. The `npm` environment allows only `main`, so a workflow on another branch cannot publish.
   publish:
     name: Publish to npm
     needs: version
