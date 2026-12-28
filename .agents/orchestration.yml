@@ -1,0 +1,82 @@
+# Orchestration profile for the shared `orchestrate` skill in the pathable-engineering plugin, whose
+# skills/orchestrate/profile.md defines every key. The lead's rules for this repository are in .agents/orchestrate.md,
+# the packages' rules in .agents/package-rules.md, and each core role's additions under .agents/roles/.
+
+intake:
+  input: issue
+  guide: .agents/orchestrate.md#intake
+
+# A failed build stops the command, because every later check reads its output.
+checks:
+  runner: lead
+  command: FALLOW_AUDIT_BASE={base} pnpm check:task
+  red-on-base: .agents/orchestrate.md#red-on-base
+
+select:
+  table:
+    # Checks and automation. A mistake here can let every package's mistakes through.
+    - paths:
+        - ".github/**"
+        - ".husky/**"
+        - "lint/**"
+        - "scripts/**"
+        - "*.config.ts"
+        - ".fallowrc.json"
+      roles: [verifier]
+  task-properties:
+    - property: merge class
+      value: needs a person
+      roles: [verifier]
+
+roles:
+  implementer:
+    addendum: .agents/roles/implementer.md
+  code-reviewer:
+    addendum: .agents/roles/code-reviewer.md
+  scope-reviewer:
+    addendum: .agents/roles/scope-reviewer.md
+  verifier:
+    addendum: .agents/roles/verifier.md
+
+builders:
+  - paths: ["packages/*/src/**/*.ts"]
+    skills: [effect:effect-lookup, effect:effect-v4]
+  - paths: ["packages/*/tests/**/*.ts"]
+    skills: [effect:effect-lookup, effect:effect-testing]
+  - when: The task defines or changes an Effect Schema, or decodes input that comes from outside the program.
+    skills: [effect:effect-lookup, effect:effect-schema]
+  - paths: ["**/*.ts", "**/*.js"]
+    skills: [pathable-engineering:code-comments]
+
+reviewers:
+  - agent: pathable-engineering:comment-reviewer
+    kind: static
+    paths: ["**/*.ts", "**/*.js"]
+
+merge: routine-self-merge
+merge-rules: .agents/git-workflow.md#merge-class
+merge-route: queue
+
+parallel:
+  hot-spots:
+    - AGENTS.md
+    - README.md
+    - package.json
+    - pnpm-workspace.yaml
+  audit-checks: [pnpm check:task]
+
+size-limit: one reviewable pull request in one package; propose a split when it changes the source of more than one package or passes about 20 hand-written files
+
+stop-points:
+  - Every stop point in .agents/orchestrate.md#stop-points
+
+evidence-extras:
+  - The merge class with the rule that set it (.agents/git-workflow.md#merge-class), and each changeset's package and bump, or why there is none
+
+wrap-up: .agents/orchestrate.md#after-the-merge
+
+docs:
+  git-workflow: .agents/git-workflow.md
+  pr-template: .github/pull_request_template.md
+  verification-harness: .agents/verification-harness.md
+  evidence-channels: .agents/verification-harness.md#evidence-channels

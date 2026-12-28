@@ -14,6 +14,7 @@
     "check:health": "fallow health --complexity",
     "check:changes": "fallow audit --gate new-only --gate-marker root",
     "check:packages": "node scripts/check-packages.ts",
+    "check:task": "pnpm build && pnpm --no-bail run \"/^(format:check|lint|typecheck|test|check:unused|check:health|check:changes|check:packages)$/\"",
     "changeset": "changeset",
     "prepare": "husky"
   },
@@ -29,7 +30,7 @@
     "dprint": "0.67.2",
     "dprint-plugin-yaml": "0.6.0",
     "fallow": "3.59.1",
-    "fallow-type-aware": "4.0.1",
+    "fallow-type-aware": "3.59.1",
     "husky": "9.1.7",
     "lint-staged": "17.7.1",
     "oxlint": "1.99.0",

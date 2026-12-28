@@ -1,15 +1,23 @@
 # Agent instructions
 
-This repository holds PathAble's independent [Effect](https://effect.website) v4 packages. Read
-[README.md](README.md) for the layout, the commands and how to add a package.
+This repository holds PathAble's independent [Effect](https://effect.website) v4 packages, published to npm as
+`@pathableai/<name>`. They share tooling and nothing else: each folder in `packages/` is its own project, with its own
+purpose, consumers, vocabulary, version and releases. A package may use another only through its public exports.
 
-## Packages are separate projects
+Read the owning file for the task in front of you, only when it is relevant. When you work in a package, read its
+`README.md`, and its `AGENTS.md` when it has one, and leave the other packages alone.
 
-- Each folder in `packages/` is its own project, with its own purpose, consumers, vocabulary, version and changelog.
-  Never describe the packages as parts of one product.
-- A package may use another only through that package's public exports, as a declared `workspace:^` dependency.
-- Keep a change to one package unless the task names more.
-- The root holds only shared tooling and rules. It never holds code that a package ships.
+| When you are…                                                        | Read                                                        |
+| -------------------------------------------------------------------- | ----------------------------------------------------------- |
+| Changing, adding or reviewing a package                              | `.agents/package-rules.md`                                  |
+| Branching, writing a changeset or pull request, or merging           | `.agents/git-workflow.md`                                   |
+| Planning a change by interview, or turning a plan into an issue      | `.agents/planning.md`, then `/pathable-engineering:to-epic` |
+| Leading a change through the `pathable-engineering:orchestrate` loop | `.agents/orchestration.yml` and `.agents/orchestrate.md`    |
+| Playing a core role in that loop                                     | your role's addendum under `.agents/roles/`                 |
+| Verifying a claim, or choosing evidence for one                      | `.agents/verification-harness.md`                           |
+
+`README.md` and each package's `README.md` are written for people. The root holds only shared tooling and rules, never
+code that a package ships.
 
 ## No check suppressions
 
@@ -22,6 +30,6 @@ when you believe one is wrong, stop and ask.
 
 ## Before committing
 
-Run `pnpm build` first, because lint and type checks read the built declarations of a package that another uses. Then
-run `pnpm lint`, `pnpm typecheck`, `pnpm format:check` and `pnpm test`, and `pnpm check:packages` when a package's
-source, dependencies or entry points changed. Never bypass the pre-commit hook.
+Run `pnpm check:task`. It builds every package, because lint and type checks read the built declarations of a package
+that another uses, and then runs every check that CI runs. Never bypass the pre-commit hook. A change to what a package
+ships also needs a changeset.
