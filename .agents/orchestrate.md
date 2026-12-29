@@ -9,8 +9,8 @@ These rules add to the `pathable-engineering:orchestrate` skill and the profile 
    criteria, and get the person's confirmation. Keep it in `.git/orchestrate/<branch>.md` in the main clone, never
    committed.
 3. Name the one package the task belongs to, or `root` for shared tooling. Read `package-rules.md` and that package's
-   `README.md`, and its `AGENTS.md` and `GLOSSARY.md` when it has them. Do not read other packages, except those that
-   use a public export the task changes.
+   `README.md`, its `AGENTS.md` and `GLOSSARY.md` when it has them, and the requirements the task meets.
+   Do not read other packages, except those that use a public export the task changes.
 4. Record the task's `merge class` from [Merge class](git-workflow.md#merge-class). When it needs a person, number the
    claims, each with its expected observation and its channel from
    [the verification harness](verification-harness.md#evidence-channels).
@@ -32,6 +32,8 @@ Pass the issue URL, or the task file's absolute path, as `task` to the roles tha
 Besides the skill's stop points, stop for the person when:
 
 - the task needs a new package, or code that belongs in a different package, that it did not name;
+- the task adds or changes behaviour that callers rely on and no accepted requirement states. The person settles it with
+  `/requirements:write-requirement`, in its own pull request;
 - a package would have to name a PathAble product, repository or client to do its job;
 - a breaking change to one package breaks another package here in a way the task did not accept.
 

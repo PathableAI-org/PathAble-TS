@@ -69,17 +69,19 @@ Then release within two days: npm drops a trusted publisher that has not publish
 ## Working with agents
 
 Claude Code sessions load [`AGENTS.md`](AGENTS.md) and [`.claude/settings.json`](.claude/settings.json), which enables
-the `pathable-engineering`, `pathable-context` and `effect` plugins from PathAble's
+the `pathable-engineering`, `pathable-context`, `requirements` and `effect` plugins from PathAble's
 [agent-plugins](https://github.com/PathableAI-org/agent-plugins) marketplace at one pinned commit. A change usually goes
-through three steps:
+through these steps:
 
-1. `/pathable-engineering:grill-me` settles the plan with you.
-2. `/pathable-engineering:to-epic` files it as an issue.
-3. `/pathable-engineering:orchestrate <issue URL>` builds, checks and reviews it, and opens one pull request.
+1. `/requirements:write-requirement` settles with you what the package promises its callers, and opens a pull request
+   with one short file for each requirement. Skip it when the promises stay the same.
+2. `/pathable-engineering:grill-me` settles the plan with you.
+3. `/pathable-engineering:to-epic` files it as an issue.
+4. `/pathable-engineering:orchestrate <issue URL>` builds, checks and reviews it, and opens one pull request.
 
-Agents merge routine pull requests themselves once the checks and reviews are clean. A person approves new packages,
-breaking changes, runtime dependencies, and changes to checks or guardrails, and merges every release.
-[The merge rules](.agents/git-workflow.md#merge-class) have the full list.
+Agents merge routine pull requests themselves once the checks and reviews are clean. A person approves
+requirements, new packages, breaking changes, runtime dependencies, and changes to checks or guardrails, and merges
+every release. [The merge rules](.agents/git-workflow.md#merge-class) have the full list.
 
 ## License
 

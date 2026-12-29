@@ -11,14 +11,16 @@ A delivery is a change to one package, or to the root tooling.
 
 1. **Outcome**, **package** and **consumer**: what a program that uses the package can do once it is released, and which
    project or team needs it first.
-2. **Fit**: whether it belongs in that package, in another, in a new one or in the consumer's own repository. Read
+2. **Requirements**: the accepted requirements the change meets, by ID. Behaviour that callers rely on and no requirement
+   states is parked for `/requirements:write-requirement`.
+3. **Fit**: whether it belongs in that package, in another, in a new one or in the consumer's own repository. Read
    [Each package is its own project](package-rules.md#each-package-is-its-own-project).
-3. **Contract**: the exports, types, errors, services and layers a consumer sees, and whether the change is breaking.
+4. **Contract**: the exports, types, errors, services and layers a consumer sees, and whether the change is breaking.
    Read [Public contract](package-rules.md#public-contract) and the package's current exports first.
-4. **Out of scope** and **dependencies**, including every new runtime or peer dependency. Look for a maintained library,
+5. **Out of scope** and **dependencies**, including every new runtime or peer dependency. Look for a maintained library,
    or a module in Effect itself, before planning new code.
-5. **Merge class** and **release**: from [git-workflow.md](git-workflow.md#merge-class), with the changeset bump.
-6. **Verification**: the [evidence channel](verification-harness.md#evidence-channels) that shows each criterion.
+6. **Merge class** and **release**: from [git-workflow.md](git-workflow.md#merge-class), with the changeset bump.
+7. **Verification**: the [evidence channel](verification-harness.md#evidence-channels) that shows each criterion.
 
 ### Milestone
 
@@ -27,6 +29,7 @@ them stated.
 
 ## After grilling
 
+- Requirement: run `/requirements:write-requirement`.
 - Delivery: run `/pathable-engineering:to-epic`, then `/pathable-engineering:orchestrate <issue URL>`.
 
 ## Vocabulary
@@ -36,9 +39,38 @@ them stated.
 - Effect's own terms (effect, layer, service, schema, scope) keep Effect's meaning.
 - Example: "This package calls the parsed header `front matter`, but you seem to mean the whole document."
 
+## Edge cases
+
+Go through the `## Hard cases` list in the package's `AGENTS.md`, and add each new hard case the interview turns up. A
+requirement answers each case that applies to it in one of these ways:
+
+- an acceptance criterion covers it;
+- the Description rules it out;
+- the person decides it. Never settle one by what the code or an underlying tool happens to do.
+
+## Requirements
+
+Every package keeps requirements and none keeps a spec.
+
+- **Root:** `packages/<name>/requirements/`, with one file for each requirement and no subfolders. Search only the
+  package's own folder: a requirement never depends on another package's.
+- **IDs:** `<PACKAGE>-<AREA>-<NNN>`, such as `GIT-LIST-001`. The first part is the package's folder name in capitals,
+  without hyphens. The area is `ALL` for what holds for everything the package does, or one word for a feature. A
+  criterion's ID adds a dot and a number, such as `GIT-LIST-001.2`.
+- **Who relies on them:** programs that call the package. Write "a program" or "the caller", never a named project.
+- **Terms:** the package's `GLOSSARY.md`.
+- **Interface:** say in words what a caller asks and what it learns, failures included. Never name an export, a type or
+  an error tag. Those are the interface, which the delivery settles, although a caller would have to be told before one
+  changed.
+- **Template:** the sections of `requirements:requirement-writing`, then an optional `## Examples` table that gives the
+  right answer for named cases. An example states no obligation of its own: a criterion already decides its answer.
+
+There is no `## Tests` section yet. A person settles it before the first delivery that builds an accepted requirement.
+
 ## Decisions
 
-- A package's behaviour or contract: that package's `README.md` and JSDoc, changed through a task.
+- What a package's callers can rely on: a requirement of that package, through `/requirements:write-requirement`.
+- The names, types and error tags of a package's exports: its code, JSDoc and `README.md`, changed through a task.
 - A rule for one package's code: that package's `AGENTS.md`. A rule for every package:
   [package-rules.md](package-rules.md).
 - Root tooling and process: the file under `.agents/` that owns it, changed through a task a person approves.
@@ -58,5 +90,5 @@ propose
   issue in the consumer's repository.
 - Template additions:
   - Epic template: `## Package and contract` after `## Out of scope`, with the comment
-    `<!-- The one package, or root. Each export added, changed or removed, whether that is breaking, the merge class and the changeset bump. -->`
+    `<!-- The one package, or root. The requirements it meets, by ID. Each export added, changed or removed, whether that is breaking, the merge class and the changeset bump. -->`
   - Child issue template: `## Package and contract` after `## What to build`, with the same comment.

@@ -17,7 +17,7 @@ What counts as evidence for a claim here, and how to observe it.
 - Packages here run on synthetic data and local services only. Never use a credential, a deployed system or real
   personal data to show a claim.
 
-## No spec by default
+## Claims of a requirement and claims of a task
 
-A package keeps no spec, requirements or operations expectations unless its own `AGENTS.md` says so. Until then a
-numbered claim of a task is not a spec claim, and the shared skills' rules for spec claims do not apply to it.
+A package keeps requirements and no spec, so a requirement's acceptance criteria are the accepted claims that the shared
+skills speak of. A numbered claim of a task is not one, unless it quotes a criterion with its ID.
