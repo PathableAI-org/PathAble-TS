@@ -9,6 +9,20 @@ These rules add to [the package rules](../../.agents/package-rules.md).
 - [What it leaves out](README.md#what-it-leaves-out) is the package's boundary. Stop and ask before you add anything on
   that list.
 
+## Hard cases
+
+Each requirement answers the ones that apply to it, as [Edge cases](../../.agents/planning.md#edge-cases) says.
+
+- **Names:** a path with spaces, quotes, a line break or non-ASCII characters, or one that is not valid text.
+- **Kinds of entry:** a link, a nested repository, a file that became a link or a folder, and a file whose only change is
+  its permission to run.
+- **Checkout state:** a change staged and then undone, a file removed from the index and still in the folder, a file that
+  was never tracked, an unfinished merge, and unsaved edits inside a nested repository.
+- **History:** no commit yet, the first commit, a partial clone, branches with no shared history, and branches with more
+  than one branch point.
+- **Surroundings:** a program running inside a Git hook, a person's own Git settings, a missing `git`, a folder that is
+  not a repository, and a time-out.
+
 ## Running Git
 
 - Run the installed `git` as a process, through the `ChildProcessSpawner` that the caller provides. Add no native binding

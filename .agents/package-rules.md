@@ -8,7 +8,7 @@ These rules hold for everything under `packages/`.
   purpose and who uses it. Never describe the packages as parts of one product, and never plan or release them together
   because they share this repository.
 - A package's own rules for agents go in `packages/<name>/AGENTS.md`, with a `CLAUDE.md` beside it that holds only
-  `@AGENTS.md`. Add them when the package has a rule that this file does not state. Its terms go in
+  `@AGENTS.md`. They hold the package's hard cases and any rule that this file does not state. Its terms go in
   `packages/<name>/GLOSSARY.md`, once it has terms to define. The same word may mean different things in two packages.
 - A package belongs here only when a second project or another team could use it as it is. It names no PathAble product,
   repository, path, client or data. The caller passes those in.
@@ -40,10 +40,17 @@ These rules hold for everything under `packages/`.
 
 ## Requirements and specs
 
-A package keeps no requirements, operations expectations or spec unless its own `AGENTS.md` says that it does. To opt
-in, a task enables the `formal-specs` plugin in `.claude/settings.json`, adds the package's sections to
-[the planning file](planning.md), and adds the reviewers its files need to the
-[orchestration profile](orchestration.yml), each limited to that package's paths.
+- Every package keeps requirements, in `packages/<name>/requirements/`. They say what a program that calls the package
+  can rely on, one requirement in each file. [Requirements](planning.md#requirements) in the planning file has the
+  rules.
+- The accepted requirement comes before the code. Behaviour that a caller relies on is built only once a requirement on
+  `main` states it.
+- Requirements hold behaviour, in words. Export names, types, error tags and service keys belong to the code, its JSDoc
+  and the package's `README.md`.
+- Root tooling keeps no requirements.
+- No package keeps a spec. Only a person decides to add one: the shared skills decide once for the whole repository
+  whether tests protect a spec's claims or the requirements' acceptance criteria, so one package's spec would change that
+  for every package.
 
 ## A new package
 
@@ -111,6 +118,9 @@ A person approves every new package. Create `packages/<name>/` with:
 - `src/index.ts`, the public exports. Relative imports in `src/` and `tests/` end in `.js`.
 - `tests/`, with files named `*.test.ts`.
 - `README.md`: what the package is for, who uses it, how to install it and one working example.
+- `AGENTS.md`, with its `CLAUDE.md`, holding a `## Hard cases` list: the awkward situations each requirement of the
+  package has to answer.
+- `requirements/`, with the first accepted requirements, before any code that keeps them.
 - `LICENSE`, a copy of the root one.
 
 Then add the package to the table in the root `README.md`, add a `minor` changeset for its first release, and create

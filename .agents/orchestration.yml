@@ -39,6 +39,8 @@ roles:
     addendum: .agents/roles/verifier.md
 
 builders:
+  - paths: ["packages/*/requirements/**"]
+    skills: [requirements:requirement-writing]
   - paths: ["packages/*/src/**/*.ts"]
     skills: [effect:effect-lookup, effect:effect-v4]
   - paths: ["packages/*/tests/**/*.ts"]
@@ -49,6 +51,9 @@ builders:
     skills: [pathable-engineering:code-comments]
 
 reviewers:
+  - agent: requirements:requirements-reviewer
+    kind: static
+    paths: ["packages/*/requirements/**"]
   - agent: pathable-engineering:comment-reviewer
     kind: static
     paths: ["**/*.ts", "**/*.js"]

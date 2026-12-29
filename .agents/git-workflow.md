@@ -21,7 +21,9 @@ Every pull request is **routine** or **needs a person**. When unsure, it needs a
   the oxlint, TypeScript, dprint, Fallow, Vitest, lint-staged, changesets, Renovate or pnpm workspace configuration, a
   root `package.json` script, or the rules in `AGENTS.md` or `.agents/`;
 - changes the `version` of an existing package;
-- opts a package in to requirements, operations expectations or a spec.
+- adds, changes or retires a requirement, since merging it accepts it;
+- accepts a gap in the tests of a requirement's acceptance criterion;
+- adds a spec to a package.
 
 A **release pull request** (`ci: version packages`) is a person's alone to merge. A person's request to wait, or a `hold`
 label, stops any pull request.
@@ -39,7 +41,7 @@ Never enable auto-merge.
 ## Changesets
 
 A pull request that changes what a package ships (its built code, types, `README.md` or `package.json` contract fields)
-carries a changeset in `.changeset/`. Tests, root tooling and agent guidance need none.
+carries a changeset in `.changeset/`. Tests, requirements, glossaries, root tooling and agent guidance need none.
 
 - One changeset names one package and describes one kind of change. Two packages that change take two changesets.
 - The bump follows the version line of that package:
