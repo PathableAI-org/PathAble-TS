@@ -120,7 +120,8 @@ describe.for(["node", "bun", "deno"] as const)("on %s", (runtime) => {
     ])
   })
 
-  describe.for(["not-a-question", "--not-an-option"])("asked for %s", (request) => {
+  // Effect's command line has a `--wizard` option of its own, which the executable must not offer: cancelled, it succeeds.
+  describe.for(["not-a-question", "--not-an-option", "--wizard"])("asked for %s", (request) => {
     test.concurrent("GIT-CLI-001.5, GIT-CLI-001.6: it fails, and an answered request does not", async () => {
       const [answered, refused] = await Promise.all([
         ask(applications.pnpm, "--version"),
@@ -136,5 +137,16 @@ describe.for(["node", "bun", "deno"] as const)("on %s", (runtime) => {
       const { stderr, stdout } = await ask(applications.pnpm, request)
       expect({ stderr, stdout }).toEqual({ stderr: expect.stringContaining(request) as string, stdout: "" })
     })
+  })
+})
+
+test("GIT-CLI-001.6, GIT-CLI-001.7, GIT-CLI-001.8: a request that fails for an unexpected reason says why on standard error only", async () => {
+  // Without a permission, Deno fails inside the executable, where nothing expects it.
+  const command = "deno run --no-prompt npm:@pathableai/git/pathable-git --version"
+  const { status, stderr, stdout } = await runDirectly("pnpm exec", "deno", command)
+  expect({ status, stderr, stdout }).toEqual({
+    status: 1,
+    stderr: expect.stringContaining("NotCapable") as string,
+    stdout: ""
   })
 })

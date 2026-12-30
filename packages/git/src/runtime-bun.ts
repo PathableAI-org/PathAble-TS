@@ -1,4 +1,4 @@
-// The package's entry point also loads its Redis client, which the executable does not use.
+// The package's entry point also loads its Redis module, which refers to a `bun` module that the bundle cannot include.
 import * as BunRuntime from "@effect/platform-bun/BunRuntime"
 import * as BunServices from "@effect/platform-bun/BunServices"
 

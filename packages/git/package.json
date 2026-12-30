@@ -29,9 +29,9 @@
     "typecheck": "tsc --noEmit -p tsconfig.json"
   },
   "devDependencies": {
-    "@effect/platform-bun": "4.2.2",
-    "@effect/platform-deno": "4.2.2",
-    "@effect/platform-node": "4.2.2",
+    "@effect/platform-bun": "catalog:effect",
+    "@effect/platform-deno": "catalog:effect",
+    "@effect/platform-node": "catalog:effect",
     "bun": "npm:bun@1.5.0",
     "deno": "npm:deno@2.9.10",
     "effect": "catalog:effect",

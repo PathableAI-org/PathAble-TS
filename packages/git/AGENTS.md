@@ -37,10 +37,14 @@ Each requirement answers the ones that apply to it, as [Edge cases](../../.agent
 - The `#runtime` entry under `imports` in `package.json` picks `src/runtime-<name>.ts`. Code for one runtime goes there
   and nowhere else.
 - Give the package no dependency that ships, and no peer but `effect`. Effect's platform packages are development
-  dependencies, and `scripts/bundle-runtimes.ts` puts their code, with the licences, in `dist/`. Installed beside the
-  application, they break GIT-CLI-001: the Node.js one needs Redis 5 or later, so the command crashes in a pnpm application
-  that uses Redis 4, and the Deno one needs JSR packages, which npm does not install without extra settings.
-- `effect/cli` is marked unstable and may break in a minor version of Effect, so the peer range allows patches only.
+  dependencies, not peers as the package rules say, and `scripts/bundle-runtimes.ts` puts their code, with the licences,
+  in `dist/`. Installed beside the application, they break GIT-CLI-001: the Node.js one needs version 5 or later of the
+  `redis` npm package, so the command crashes in a pnpm application that uses version 4, and the Deno one needs JSR
+  packages, which npm does not install without extra settings.
+- `effect/cli` is marked unstable and may break in a minor version of Effect, so the peer range allows patches only. The
+  bundled code is built for the platform packages' own version: when they move, raise the lowest `effect` in the peer
+  range to the same version.
+- Send nothing about a failure to standard output. `src/cli.ts` changes the places where Effect does.
 
 ## Reading its output
 

@@ -4,7 +4,7 @@ Ask questions about a Git repository, from an [Effect](https://effect.website) v
 files changed, what a file held at a commit, and what state the checkout is in.
 
 **Status:** early. Version 0.0.0 has only the command, `pathable-git`, which prints a greeting and its version and answers
-no question yet. The rest of this page describes the first release. [ROADMAP.md](ROADMAP.md) lists what it will do.
+no question yet. [How it works](#how-it-works) describes the first release, and [ROADMAP.md](ROADMAP.md) lists what it will do.
 
 ## Who it is for
 
