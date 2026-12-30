@@ -1,3 +1,4 @@
 #!/usr/bin/env node
-// Answers nothing yet: the tests in tests/installed/ that wait for its behaviour are marked `.fails`.
+// Answers nothing yet, so it always ends as a failure. The tests in tests/installed/ that wait for it are marked `.fails`.
+process.exitCode = 1
 export {}

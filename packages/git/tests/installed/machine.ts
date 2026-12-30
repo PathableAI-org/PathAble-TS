@@ -40,26 +40,19 @@ const onPath = (program: string): string => {
 }
 
 /**
- * Every program a command may need. Bun and Deno are the native programs inside their npm packages, because the commands
- * those packages install are scripts that may need Node.js.
+ * The native program of each runtime. Bun and Deno come from inside their npm packages, because the commands those
+ * packages install are scripts that may need Node.js.
  */
-const programs = {
+const runtimes = {
   bun: join(dirname(require.resolve("bun/package.json")), "bin/bun.exe"),
   deno: join(dirname(require.resolve("deno/package.json")), "deno"),
-  dirname: onPath("dirname"),
-  node: process.execPath,
-  npm: onPath("npm"),
-  npx: onPath("npx"),
-  pnpm: onPath("pnpm"),
-  sed: onPath("sed"),
-  sh: onPath("sh"),
-  uname: onPath("uname")
+  node: process.execPath
 }
 
-type Program = keyof typeof programs
+type Runtime = keyof typeof runtimes
 
 /** The scripts that pnpm installs for a package's executable call these. */
-const shellPrograms: readonly Program[] = ["dirname", "sed", "sh", "uname"]
+const shellPrograms = ["dirname", "sed", "sh", "uname"]
 
 /** Settings that some networks need to reach the npm registry. Commands get no other variable of the person's. */
 const networkSettings = Object.fromEntries(
@@ -75,13 +68,36 @@ const makeMachine = () => {
   const home = join(folder, "home")
   mkdirSync(home)
 
-  /** Runs a shell command in `cwd`, on a machine that has only the programs in `available`. */
-  const run = (cwd: string, available: readonly Program[], command: string): Promise<Result> => {
-    const bin = mkdtempSync(join(folder, "bin-"))
-    for (const program of new Set([...shellPrograms, ...available])) symlinkSync(programs[program], join(bin, program))
-    const env = { ...networkSettings, HOME: home, PATH: bin }
+  /** Adds a shell script to a folder on the PATH. */
+  const addScript = (bin: string, name: string, line: string) => {
+    writeFileSync(join(bin, name), `#!/bin/sh\n${line}\n`, { mode: 0o755 })
+  }
+
+  /**
+   * Creates the folder that is the whole PATH of a machine with one working runtime. The other two are there, and end
+   * with a failure when anything starts them, so a command that succeeds ran on the working one. npm needs Node.js for
+   * itself, so it gets it by its full path.
+   */
+  const createPath = (working: Runtime): string => {
+    const bin = join(folder, `bin-${working}`)
+    mkdirSync(bin)
+    for (const program of shellPrograms) symlinkSync(onPath(program), join(bin, program))
+    symlinkSync(onPath("pnpm"), join(bin, "pnpm"))
+    addScript(bin, "npm", `exec "${runtimes.node}" "${onPath("npm")}" "$@"`)
+    addScript(bin, "npx", `exec "${runtimes.node}" "${onPath("npx")}" "$@"`)
+    for (const [name, program] of Object.entries(runtimes)) {
+      if (name === working) symlinkSync(program, join(bin, name))
+      else addScript(bin, name, `echo "${name} was started" >&2; exit 97`)
+    }
+    return bin
+  }
+  const paths = { bun: createPath("bun"), deno: createPath("deno"), node: createPath("node") }
+
+  /** Runs a shell command in `cwd`, on a machine where only `runtime` works. */
+  const run = (cwd: string, runtime: Runtime, command: string): Promise<Result> => {
+    const env = { ...networkSettings, HOME: home, PATH: paths[runtime] }
     return new Promise((done) => {
-      const child = execFile(programs.sh, ["-c", command], { cwd, env, timeout: 60_000 }, (_error, stdout, stderr) => {
+      const child = execFile("/bin/sh", ["-c", command], { cwd, env, timeout: 60_000 }, (_error, stdout, stderr) => {
         done({ status: child.exitCode, stderr, stdout })
       })
     })
@@ -94,7 +110,7 @@ const makeMachine = () => {
     const manifest = JSON.parse(readFileSync(join(packageFolder, "package.json"), "utf8")) as object
     cpSync(join(packageFolder, "dist"), join(copy, "dist"), { recursive: true })
     writeFileSync(join(copy, "package.json"), JSON.stringify({ ...manifest, devDependencies: {}, version }))
-    const packed = await run(copy, ["pnpm", "node"], `pnpm pack --out ${tarball}`)
+    const packed = await run(copy, "node", `pnpm pack --out ${tarball}`)
     if (packed.status !== 0) throw new Error(`pnpm pack failed: ${packed.stdout}${packed.stderr}`)
     return tarball
   }
@@ -115,4 +131,4 @@ const makeMachine = () => {
   return { createApplication, pack, remove, run }
 }
 
-export { makeMachine, type Program, type Result }
+export { makeMachine, type Result, type Runtime }
