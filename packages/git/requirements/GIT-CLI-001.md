@@ -65,8 +65,9 @@ request is handled on the runtime of that command. The caller need not install a
 anything or change a setting of the package manager or the runtime first, apart from the npm setting for JSR packages if
 the command chooses Deno.
 
-A request must be considered answered if the executable has written its whole answer. A request is therefore not
-answered when the disk is full, or when the program that reads the answer ends too early.
+A request must be considered answered if the executable has written its whole answer. A request must be considered not
+answered if the executable could not write its whole answer, such as to a file on a full disk or to a program that
+stopped reading.
 
 When the caller asks for the version, the executable reports the version of this package that is installed in the
 application. When the executable has answered a request, it ends with exit status zero, also when the answer is "no" or

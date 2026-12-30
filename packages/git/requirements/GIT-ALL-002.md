@@ -4,43 +4,30 @@ dependencies:
   - GIT-ALL-001
 ---
 
-# Asking a question leaves the repository and other work alone
+# A repository command leaves the caller's work alone
 
 ## Description
 
-When a caller asks a question, the repository is afterwards as it was, in all of the following:
+A repository command must not change a file in the repository's folder, what is staged, a branch, a tag, the current
+commit or the stash. It must not wait for input.
 
-- the files in its folder;
-- what is staged;
-- its branches, its tags and the current commit;
-- its stash.
-
-Asking a question does not make another Git command that runs at the same time wait or fail. A question never waits for
-input: when Git would ask the caller for something, such as a password, the question is not answered.
-
-This package's requirements promise nothing about the answer to a question if something else changes the repository
-while the question is being answered.
+This package's requirements promise nothing about the output of a repository command if something else changes the
+repository while the command runs.
 
 ## Rationale
 
-People and scripts ask questions in the middle of other work, from hooks and in the background. A question that changed
-what is staged, or held a lock that a commit needs, would break the work it only wanted to know about. A script that
-waits for a password looks as if it hangs.
+Hooks and background scripts run these commands in the middle of other work. A command that changed what is staged, or
+held a lock that a commit needs, would break that work. A script that waits for a password looks as if it hangs.
 
 ## Acceptance criteria
 
-- **GIT-ALL-002.1:** When a question has been asked, answered or not, the asking has changed none of the following:
+- **GIT-ALL-002.1:** When a repository command has ended, whether it succeeded or failed, it has changed none of the
+  following:
   - the files in the repository's folder;
   - what is staged;
   - the branches, the tags and the current commit;
   - the stash.
-- **GIT-ALL-002.2:** When another Git command runs in the repository while a question is being answered, the question
-  does not make that command wait or fail.
-- **GIT-ALL-002.3:** When Git would ask the caller for input to answer a question, the question is not answered, and
-  nothing waits for that input.
-
-## Examples
-
-| Case                                             | Right answer                                      |
-| ------------------------------------------------ | ------------------------------------------------- |
-| The question is asked by a hook, during a commit | The commit goes on with what was staged before it |
+- **GIT-ALL-002.2:** When another Git command runs in the repository at the same time, the repository command does not
+  make it wait or fail.
+- **GIT-ALL-002.3:** When Git would ask for input, such as a password, the repository command fails without waiting for
+  it.

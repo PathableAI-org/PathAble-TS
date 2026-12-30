@@ -6,111 +6,83 @@ dependencies:
   - GIT-LIST-001
 ---
 
-# The list names every path that changed, and no other
+# The changes command lists every path that differs, and no other
 
 ## Description
 
-When a caller's question about which paths changed is answered, the answer is a list of the paths whose entries differ
-between the before side and the after side of [GIT-LIST-001](GIT-LIST-001.md). It names each such path once, and no
-other path.
+A path must be considered changed if its entries on the before side and the after side differ. A change to a path must
+be considered exactly one of the following:
 
-The kind of a change to a path must be considered to be the one of the following whose condition is true:
+- added, if only the after side has an entry;
+- deleted, if only the before side has an entry;
+- changed in type, if the entries are of different kinds;
+- modified, if the entries are of the same kind and differ in content or in permission to run.
 
-- an addition if only the after side has an entry there;
-- a deletion if only the before side has an entry there;
-- a change of type if the two entries are of different kinds;
-- a modification if the two entries are of the same kind and differ in content or in permission to run.
+A path must be considered part of the current state if both of the following are true:
 
-When a file has moved, the answer treats its old path and its new path like any others: the old one is a deletion, and
-the new one is an addition if the before side had nothing there.
+- the repository's folder holds a file, a link or a nested repository at the path;
+- Git tracks the path, or neither ignores it nor finds it inside another repository.
 
-**The current state.** The current state has an entry for a path if the repository's folder holds something there and
-Git tracks the path or does not ignore it. The entry is the one that Git would store for what the folder holds. What is
-staged makes no difference to it, apart from the following:
+A path must be considered set aside if any of the following is true:
 
-- staging an ignored file makes Git track that file;
-- some file settings make Git take a part of the entry, such as the permission to run, from what is staged, or decide by
-  what is staged how it converts line endings.
+- Git was told to leave it out of the folder, in a partial checkout or for that path alone, and the folder holds nothing
+  there;
+- Git was told to assume that it is unchanged;
+- it is a nested repository whose folder is empty.
 
-Three cases need care:
-
-- A path must be considered set aside if any of the following is true:
-  - Git was told to leave it out of the folder, as in a partial checkout, and the folder holds nothing there;
-  - Git was told to assume that it is unchanged;
-  - it is a nested repository whose folder is empty.
-
-  The entry of a path that is set aside is the one that a commit of only what is staged would hold for it. It has none
-  if that commit would hold none.
-- The entry of a nested repository is the commit that it is at. Edits inside it that are not committed there make no
-  difference.
-- A folder that holds a repository without any commit has no entry, and neither has a path inside it.
-
-**Plain text.** The plain text answer holds the paths, and not the kinds of change.
-
-**JSON.** The JSON answer is an array, with one object for each path, which holds the path and its kind of change. An
-empty list is an empty array.
-
-A path in the answer is given from the root of the repository, with `/` between its parts, and spelled as the repository
-stores it. The answer is sorted by path, in the order of the Unicode code points of its characters. When a path that the
-answer would name is not valid UTF-8 text, the question is not answered.
-
-This requirement does not promise to say which deletion and which addition belong to one move, or that a new file is a
-copy of another.
+This requirement does not promise to say which deleted path and which added path belong to one move, or that an added
+file is a copy.
 
 ## Rationale
 
-A script that runs a check for the files that changed skips whatever the list leaves out, and nobody sees that it did. A
-new file that nobody has staged, and the old path of a file that moved, are the two that such lists most often miss. A
-path that did not change costs time, and people stop trusting a list that names it.
+A script that checks the changed files skips whatever the list leaves out, and nobody notices. New files that are not
+staged and the old paths of moved files are the ones such lists most often miss. A list that names unchanged paths
+wastes time and loses trust.
 
 ## Acceptance criteria
 
-- **GIT-LIST-002.1:** When the question is answered, the answer names every path whose entries differ between the two
-  sides, once.
-- **GIT-LIST-002.2:** When the question is answered, the answer names no path whose entries are the same on both sides.
-- **GIT-LIST-002.3:** When the question is answered in JSON, the answer is an array that holds, for each path, one
-  object with the path and its kind of change.
-- **GIT-LIST-002.4:** When the question is answered in plain text, each item of the list is a path, without its kind of
-  change.
-- **GIT-LIST-002.5:** When a file has moved between the two sides, to a path where the before side has no entry, the
-  answer names its old path, as a deletion, and its new path, as an addition.
-- **GIT-LIST-002.6:** When the after side is the current state, a file in the folder that Git neither tracks nor ignores
-  has an entry, unless it is inside another repository.
-- **GIT-LIST-002.7:** When the after side is the current state, what is staged makes no difference to the entry of a
-  file that is neither ignored nor set aside, apart from what a file setting makes Git take from what is staged, or
-  decide by it.
-- **GIT-LIST-002.8:** When the after side is the current state, and a file setting makes Git take a part of an entry
-  from what is staged, or decide it by what is staged, the entry is the one that Git would store with that staged. When
-  nothing is staged for the path, it is the one that Git would store for a new file.
-- **GIT-LIST-002.9:** When the after side is the current state, a path that is set aside has the entry that a commit of
-  only what is staged would hold for it, and none if that commit would hold none.
-- **GIT-LIST-002.10:** When the after side is the current state, an ignored file has an entry if Git tracks it, and none
-  if Git does not.
-- **GIT-LIST-002.11:** When the folder holds another repository without any commit, the answer names neither its folder
-  nor a path inside it as a part of the current state.
-- **GIT-LIST-002.12:** When a nested repository has changed, the answer names the path of its folder and none inside it,
-  and edits inside it that are not committed there are no change.
-- **GIT-LIST-002.13:** When the answer names a path, the path is given from the root of the repository, also when the
-  folder of the question is one inside it, with `/` between its parts, and is spelled as the repository stores it.
-- **GIT-LIST-002.14:** When the question is answered, the answer is sorted by path, in the order of the Unicode code
-  points of its characters.
-- **GIT-LIST-002.15:** When a path that the answer would name is not valid UTF-8 text, the question is not answered.
+The output:
+
+- **GIT-LIST-002.1:** When the changes command succeeds, its output holds every changed path once, and no other path.
+- **GIT-LIST-002.2:** When the output is plain text, each item is a path, without its kind of change.
+- **GIT-LIST-002.3:** When the output is JSON, it is an array with one object for each changed path, which holds the
+  path and its kind of change.
+- **GIT-LIST-002.4:** When the output holds a path, the path starts at the root of the repository, has `/` between its
+  parts and is spelled as the repository stores it.
+- **GIT-LIST-002.5:** When the changes command succeeds, the output is sorted by path, in the order of Unicode code
+  points.
+- **GIT-LIST-002.6:** When a changed path is not valid UTF-8, the changes command fails.
+- **GIT-LIST-002.7:** When a file has moved to a path that had no entry, the old path is deleted and the new path is
+  added.
+
+The current state, as the after side:
+
+- **GIT-LIST-002.8:** When a path is part of the current state and is not set aside, it has the entry that Git would
+  store for what the folder holds there.
+- **GIT-LIST-002.9:** When a path is neither part of the current state nor set aside, it has no entry.
+- **GIT-LIST-002.10:** When a change is staged for a file that is neither ignored nor set aside, the staged change makes
+  no difference to its entry, unless a file setting makes Git use what is staged.
+- **GIT-LIST-002.11:** When a file setting makes Git use what is staged for a part of an entry, such as the permission
+  to run or line endings, the entry is the one that Git would store with that staged.
+- **GIT-LIST-002.12:** When a path is set aside, it has the entry that a commit of only what is staged would hold, or
+  none if that commit would hold none.
+- **GIT-LIST-002.13:** When a nested repository that is not set aside is at another commit, the path of its folder is
+  modified. Its uncommitted changes and the paths inside it are not in the output.
+- **GIT-LIST-002.14:** When the folder holds another repository without a commit, its folder has no entry, and a path
+  inside it has one only if Git tracks that path.
 
 ## Examples
 
-| Before                           | After                                                                  | Right answer              |
-| -------------------------------- | ---------------------------------------------------------------------- | ------------------------- |
-| `a` holds "one"                  | `a` holds "two"                                                        | `a` modified              |
-| `a` has no permission to run     | `a` has it, with the same content                                      | `a` modified              |
-| `a` is a file                    | `a` is a link                                                          | `a` changed type          |
-| `a` is a file                    | `a/b` is a file                                                        | `a` deleted, `a/b` added  |
-| `a` is a file                    | `b` is a file with the same content, and `a` is gone                   | `a` deleted, `b` added    |
-| `a` holds "one", `b` holds "two" | `a` was moved over `b`                                                 | `a` deleted, `b` modified |
-| `a` holds "one"                  | "two" was staged for `a`, and the folder holds "one" again             | an empty list             |
-| `a` is a file                    | `a` is no longer tracked, and is in the folder, unchanged, not ignored | an empty list             |
-| `a` is a file                    | `a` is no longer tracked, and is in the folder, ignored                | `a` deleted               |
-| `a` holds "one"                  | a merge is unfinished, and `a` holds conflict markers                  | `a` modified              |
-| `n` is a nested repository       | `n` is at another commit                                               | `n` modified              |
-| `n` is a nested repository       | `n` is at the same commit, with edits inside                           | an empty list             |
-| `a` holds "one"                  | `a` is outside a partial checkout, and the folder has no `a`           | an empty list             |
-| `a` holds "one"                  | `a` is outside a partial checkout, and the folder has `a` with "two"   | `a` modified              |
+| Before                           | After                                                                | Output                    |
+| -------------------------------- | -------------------------------------------------------------------- | ------------------------- |
+| `a` has no permission to run     | `a` has it, with the same content                                    | `a` modified              |
+| `a` is a file                    | `a` is a link                                                        | `a` changed in type       |
+| `a` is a file                    | `a/b` is a file                                                      | `a` deleted, `a/b` added  |
+| `a` holds "one"                  | `b` holds "one", and `a` is gone                                     | `a` deleted, `b` added    |
+| `a` holds "one", `b` holds "two" | `a` was moved over `b`                                               | `a` deleted, `b` modified |
+| `a` holds "one"                  | "two" is staged for `a`, and the folder holds "one"                  | an empty list             |
+| `a` is a file                    | `a` is no longer tracked, and is in the folder, not ignored          | an empty list             |
+| `a` is a file                    | `a` is no longer tracked, and is in the folder, ignored              | `a` deleted               |
+| `a` holds "one"                  | a merge is unfinished, and `a` holds conflict markers                | `a` modified              |
+| `a` holds "one"                  | `a` is outside a partial checkout, and the folder has no `a`         | an empty list             |
+| `a` holds "one"                  | `a` is outside a partial checkout, and the folder has `a` with "two" | `a` modified              |

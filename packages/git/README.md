@@ -40,7 +40,7 @@ directly, start it through your package manager:
 - **The executable installs with the package.** Add the package to an application with pnpm or npm, then run it from a
   script, or with `pnpm exec` or `npx`, on Node.js, Bun or Deno. With `npm run` and `npm exec`, put `--` before the
   options meant for the executable.
-- **It starts where you are.** A question is about the repository of the current folder, unless you name another. A folder
+- **It starts where you are.** A command reports on the repository of the current folder, unless you name another. A folder
   you name wins over the variables that Git sets inside a hook.
 - **You choose the `git`.** Name another program, or one with arguments such as a `git` inside a container, when the one
   on your path is not the one you want.
