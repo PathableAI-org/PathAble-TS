@@ -13,15 +13,20 @@ const packageFolder = (file) => {
   return parent === "packages" && rest.length > 0 ? resolve(root, parent, name) : undefined
 }
 
+/** Whether a specifier is a relative path from `file` to somewhere outside `folder`. */
+const leaves = (folder, file, specifier) => {
+  if (!/^\.\.?(\/|$)/.test(specifier)) return false
+  const imported = resolve(dirname(file), specifier)
+  return imported !== folder && !imported.startsWith(folder + sep)
+}
+
 const noOutsideImports = {
   create(context) {
     const folder = packageFolder(context.filename)
     if (folder === undefined) return {}
     const check = ({ source }) => {
-      if (typeof source?.value !== "string" || !/^\.\.?(\/|$)/.test(source.value)) return
-      const imported = resolve(dirname(context.filename), source.value)
-      if (imported === folder || imported.startsWith(folder + sep)) return
-      context.report({ messageId: "outside", node: source })
+      if (typeof source?.value !== "string") return
+      if (leaves(folder, context.filename, source.value)) context.report({ messageId: "outside", node: source })
     }
     return {
       ExportAllDeclaration: check,
