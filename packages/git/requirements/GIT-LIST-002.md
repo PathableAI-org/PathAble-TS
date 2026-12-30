@@ -21,7 +21,8 @@ The kind of a change to a path must be considered to be the one of the following
 - a change of type if the two entries are of different kinds;
 - a modification if the two entries are of the same kind and differ in content or in permission to run.
 
-When a file has moved, the answer names its old path, as a deletion, and its new path, as an addition.
+When a file has moved, the answer treats its old path and its new path like any others: the old one is a deletion, and
+the new one is an addition if the before side had nothing there.
 
 **The current state.** The current state has an entry for a path if the repository's folder holds something there and
 Git tracks the path or does not ignore it. The entry is the one that Git would store for what the folder holds. What is
@@ -71,8 +72,8 @@ path that did not change costs time, and people stop trusting a list that names 
   object with the path and its kind of change.
 - **GIT-LIST-002.4:** When the question is answered in plain text, each item of the list is a path, without its kind of
   change.
-- **GIT-LIST-002.5:** When a file has moved between the two sides, the answer names its old path, as a deletion, and its
-  new path, as an addition.
+- **GIT-LIST-002.5:** When a file has moved between the two sides, to a path where the before side has no entry, the
+  answer names its old path, as a deletion, and its new path, as an addition.
 - **GIT-LIST-002.6:** When the after side is the current state, a file in the folder that Git neither tracks nor ignores
   has an entry, unless it is inside another repository.
 - **GIT-LIST-002.7:** When the after side is the current state, what is staged makes no difference to the entry of a
@@ -97,18 +98,19 @@ path that did not change costs time, and people stop trusting a list that names 
 
 ## Examples
 
-| Before                       | After                                                                  | Right answer             |
-| ---------------------------- | ---------------------------------------------------------------------- | ------------------------ |
-| `a` holds "one"              | `a` holds "two"                                                        | `a` modified             |
-| `a` has no permission to run | `a` has it, with the same content                                      | `a` modified             |
-| `a` is a file                | `a` is a link                                                          | `a` changed type         |
-| `a` is a file                | `a/b` is a file                                                        | `a` deleted, `a/b` added |
-| `a` is a file                | `b` is a file with the same content, and `a` is gone                   | `a` deleted, `b` added   |
-| `a` holds "one"              | "two" was staged for `a`, and the folder holds "one" again             | an empty list            |
-| `a` is a file                | `a` is no longer tracked, and is in the folder, unchanged, not ignored | an empty list            |
-| `a` is a file                | `a` is no longer tracked, and is in the folder, ignored                | `a` deleted              |
-| `a` holds "one"              | a merge is unfinished, and `a` holds conflict markers                  | `a` modified             |
-| `n` is a nested repository   | `n` is at another commit                                               | `n` modified             |
-| `n` is a nested repository   | `n` is at the same commit, with edits inside                           | an empty list            |
-| `a` holds "one"              | `a` is outside a partial checkout, and the folder has no `a`           | an empty list            |
-| `a` holds "one"              | `a` is outside a partial checkout, and the folder has `a` with "two"   | `a` modified             |
+| Before                           | After                                                                  | Right answer              |
+| -------------------------------- | ---------------------------------------------------------------------- | ------------------------- |
+| `a` holds "one"                  | `a` holds "two"                                                        | `a` modified              |
+| `a` has no permission to run     | `a` has it, with the same content                                      | `a` modified              |
+| `a` is a file                    | `a` is a link                                                          | `a` changed type          |
+| `a` is a file                    | `a/b` is a file                                                        | `a` deleted, `a/b` added  |
+| `a` is a file                    | `b` is a file with the same content, and `a` is gone                   | `a` deleted, `b` added    |
+| `a` holds "one", `b` holds "two" | `a` was moved over `b`                                                 | `a` deleted, `b` modified |
+| `a` holds "one"                  | "two" was staged for `a`, and the folder holds "one" again             | an empty list             |
+| `a` is a file                    | `a` is no longer tracked, and is in the folder, unchanged, not ignored | an empty list             |
+| `a` is a file                    | `a` is no longer tracked, and is in the folder, ignored                | `a` deleted               |
+| `a` holds "one"                  | a merge is unfinished, and `a` holds conflict markers                  | `a` modified              |
+| `n` is a nested repository       | `n` is at another commit                                               | `n` modified              |
+| `n` is a nested repository       | `n` is at the same commit, with edits inside                           | an empty list             |
+| `a` holds "one"                  | `a` is outside a partial checkout, and the folder has no `a`           | an empty list             |
+| `a` holds "one"                  | `a` is outside a partial checkout, and the folder has `a` with "two"   | `a` modified              |
