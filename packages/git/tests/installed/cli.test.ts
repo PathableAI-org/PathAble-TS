@@ -10,6 +10,9 @@ const commands: Readonly<Record<Runtime, string>> = {
   node: "pathable-git"
 }
 
+/** What the version output calls each runtime. */
+const names: Readonly<Record<Runtime, string>> = { bun: "Bun", deno: "Deno", node: "Node.js" }
+
 /** An application's scripts, each named after its runtime. They ask for the version, which needs no repository. */
 const scripts = Object.fromEntries(
   Object.entries(commands).map(([runtime, command]) => [runtime, `${command} --version`])
@@ -68,20 +71,21 @@ test.for(managers)("GIT-CLI-001.11: %s installs an application that lists the pa
   expect(installations[manager]).toMatchObject({ status: 0 })
 })
 
-// Only the runtime under test works on its machine, so exit status zero shows that the executable ran on it.
+/** The command succeeded, and its version output names the runtime. */
+const handledOn = (runtime: Runtime) => ({ status: 0, stdout: expect.stringContaining(names[runtime]) as string })
 
 describe("a command that chooses no runtime", () => {
   test.concurrent.fails.for(managers)(
     "GIT-CLI-001.1, GIT-CLI-001.3, GIT-CLI-001.10: is handled on Node.js from a script that %s runs",
     async (manager) => {
-      expect(await machine.run(applications[manager], "node", `${manager} run node`)).toMatchObject({ status: 0 })
+      expect(await machine.run(applications[manager], "node", `${manager} run node`)).toMatchObject(handledOn("node"))
     }
   )
 
   test.concurrent.fails.for(ways)(
     "GIT-CLI-001.2, GIT-CLI-001.3, GIT-CLI-001.10: is handled on Node.js through %s",
     async (way) => {
-      expect(await runDirectly(way, "node", `${commands.node} --version`)).toMatchObject({ status: 0 })
+      expect(await runDirectly(way, "node", `${commands.node} --version`)).toMatchObject(handledOn("node"))
     }
   )
 })
@@ -90,16 +94,16 @@ describe.for(["bun", "deno"] as const)("a command that chooses %s", (runtime) =>
   test.concurrent.fails.for(managers)(
     "GIT-CLI-001.1, GIT-CLI-001.3, GIT-CLI-001.9: is handled on it from a script that %s runs",
     async (manager) => {
-      expect(await machine.run(applications[manager], runtime, `${manager} run ${runtime}`)).toMatchObject({
-        status: 0
-      })
+      expect(await machine.run(applications[manager], runtime, `${manager} run ${runtime}`)).toMatchObject(
+        handledOn(runtime)
+      )
     }
   )
 
   test.concurrent.fails.for(ways)(
     "GIT-CLI-001.2, GIT-CLI-001.3, GIT-CLI-001.9: is handled on it through %s",
     async (way) => {
-      expect(await runDirectly(way, runtime, `${commands[runtime]} --version`)).toMatchObject({ status: 0 })
+      expect(await runDirectly(way, runtime, `${commands[runtime]} --version`)).toMatchObject(handledOn(runtime))
     }
   )
 })
