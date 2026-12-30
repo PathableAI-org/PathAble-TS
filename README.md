@@ -6,9 +6,9 @@ purpose, version, changelog and releases.
 
 ## Packages
 
-| Package                         | What it is for                                                 | Status  |
-| ------------------------------- | -------------------------------------------------------------- | ------- |
-| [`git`](packages/git/README.md) | Asking questions about a Git repository from an Effect program | Planned |
+| Package                         | What it is for                                                 | Status |
+| ------------------------------- | -------------------------------------------------------------- | ------ |
+| [`git`](packages/git/README.md) | Asking questions about a Git repository from an Effect program | Early  |
 
 ## Setup
 
