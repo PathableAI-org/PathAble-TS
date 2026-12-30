@@ -21,7 +21,7 @@ schemas and `effect:effect-testing` for tests.
   documented behaviour, without a breaking changeset; or behaviour that contradicts an accepted requirement.
   How to look: compare the exports at the base and the head, then find the packages here that use each changed one.
 - `changeset`: a change to what a package ships with no changeset, the wrong bump, or a summary a consumer could not act
-  on, by `.agents/git-workflow.md#changesets`.
+  on, by the `changeset` skill.
 - `library-runs-effect`: a package that runs an effect, reads the environment on import, or has another import side
   effect.
   How to look: search the changed source for `run` calls and module-level statements that do work.

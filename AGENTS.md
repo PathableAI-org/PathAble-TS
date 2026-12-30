@@ -10,7 +10,8 @@ Read the owning file for the task in front of you, only when it is relevant. Whe
 | When you are…                                                        | Read                                                                       |
 | -------------------------------------------------------------------- | -------------------------------------------------------------------------- |
 | Changing, adding or reviewing a package                              | `.agents/package-rules.md`                                                 |
-| Branching, writing a changeset or pull request, or merging           | `.agents/git-workflow.md`                                                  |
+| Branching, writing a pull request, or merging                        | `.agents/git-workflow.md`                                                  |
+| Writing or reviewing a changeset                                     | the `changeset` skill, in `.agents/skills/changeset/`                      |
 | Writing, changing or retiring what a package promises its callers    | `.agents/planning.md#requirements`, then `/requirements:write-requirement` |
 | Planning a change by interview, or turning a plan into an issue      | `.agents/planning.md`, then `/pathable-engineering:to-epic`                |
 | Leading a change through the `pathable-engineering:orchestrate` loop | `.agents/orchestration.yml` and `.agents/orchestrate.md`                   |
