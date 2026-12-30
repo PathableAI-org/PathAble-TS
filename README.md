@@ -41,7 +41,7 @@ Run these from the repository root. They cover the root tooling and every packag
 Run `pnpm build` before `pnpm lint` and `pnpm typecheck` when a package uses another package, because they read its
 built declarations. The pre-commit hook formats and lints staged files and runs `pnpm check:changes`.
 
-CI runs the same checks on every pull request. `CI result` passes only when all of them pass.
+CI runs the same checks on every pull request, and runs the tests on Node.js 24 as well. `CI result` passes only when all of them pass.
 
 ## Adding a package
 

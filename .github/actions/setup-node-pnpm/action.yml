@@ -1,6 +1,11 @@
 name: Setup Node and pnpm
 description: Install pnpm, Node from .node-version, and dependencies with a frozen lockfile
 
+inputs:
+  node-version:
+    description: The Node.js version to install instead of the one in .node-version
+    default: ""
+
 runs:
   using: composite
   steps:
@@ -9,7 +14,8 @@ runs:
     - name: Set up Node.js
       uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
       with:
-        node-version-file: .node-version
+        node-version: ${{ inputs.node-version }}
+        node-version-file: ${{ inputs.node-version == '' && '.node-version' || '' }}
         cache: pnpm
         cache-dependency-path: pnpm-lock.yaml
     - name: Install dependencies

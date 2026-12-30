@@ -33,5 +33,5 @@ when you believe one is wrong, stop and ask.
 ## Before committing
 
 Run `pnpm check:task`. It builds every package, because lint and type checks read the built declarations of a package
-that another uses, and then runs every check that CI runs. Never bypass the pre-commit hook. A change to what a package
-ships also needs a changeset.
+that another uses, and then runs every check that CI runs, except the tests on Node.js 24. Never bypass the pre-commit
+hook. A change to what a package ships also needs a changeset.
