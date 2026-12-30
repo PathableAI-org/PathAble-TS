@@ -33,6 +33,20 @@ const machine = makeMachine()
 const applications = { npm: "", older: "", pnpm: "" }
 const installations: Record<"npm" | "pnpm", Result | undefined> = { npm: undefined, pnpm: undefined }
 
+/**
+ * Stops the file unless each package manager can start each runtime. Without this, a test marked `.fails` would count a
+ * runtime that cannot start as the failure it expects.
+ */
+const requireRuntimes = async () => {
+  await Promise.all((["npm", "pnpm"] as const).flatMap((manager) =>
+    runtimes.map(async (runtime) => {
+      const command = direct[manager === "npm" ? "npm exec" : "pnpm exec"](`${runtime} --version`)
+      const result = await machine.run(applications[manager], [...managerPrograms[manager], runtime], command)
+      if (result.status !== 0) throw new Error(`"${command}" does not start ${runtime}: ${result.stderr}`)
+    })
+  ))
+}
+
 beforeAll(async () => {
   const [newer, older] = await Promise.all([machine.pack("7.3.1"), machine.pack("7.2.0")])
   applications.npm = machine.createApplication("npm", newer, commands)
@@ -44,6 +58,7 @@ beforeAll(async () => {
     machine.run(applications.older, ["pnpm", "node"], "pnpm install")
   ])
   Object.assign(installations, { npm, pnpm })
+  await requireRuntimes()
 }, 180_000)
 
 afterAll(() => {

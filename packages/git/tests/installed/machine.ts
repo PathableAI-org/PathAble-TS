@@ -109,7 +109,7 @@ const makeMachine = () => {
   }
 
   const remove = () => {
-    rmSync(folder, { force: true, recursive: true })
+    rmSync(folder, { force: true, maxRetries: 5, recursive: true })
   }
 
   return { createApplication, pack, remove, run }
