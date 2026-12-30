@@ -42,6 +42,18 @@ Each requirement answers the ones that apply to it, as [Edge cases](../../.agent
 
 ## Tests
 
-- Test parsing and commands against a real temporary repository. Cover file names with spaces, quotes, newlines and
-  non-ASCII characters.
+These add to [Tests](../../.agents/planning.md#tests) in the planning file.
+
+- Test each criterion through the exports, against a real temporary repository and the `git` on `PATH`. Never test a
+  parser against output typed in by hand.
+- Generate the repository, and work out the expected answer from what was generated, never by asking `git`. Where Git's
+  own algorithm decides the answer, such as for renames, added lines and merges, build cases that have only one right
+  answer.
+- Generate file names with spaces, quotes, line breaks and non-ASCII characters.
+- Give `git` an empty home folder, then settings that would change its output if the package trusted them. Never let a
+  test read a person's own settings.
+- Produce failures for real: a `PATH` without `git` for a missing one, or with a script named `git` that sleeps for a
+  time-out.
+- Run on two versions: the oldest that the package supports, which is 2.39.5, and the current one. Raise the oldest when
+  the Linux distribution that ships it, Debian 12, reaches its end of life.
 - Never run a test against the checkout that holds this package.

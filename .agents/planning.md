@@ -65,7 +65,23 @@ Every package keeps requirements and none keeps a spec.
 - **Template:** the sections of `requirements:requirement-writing`, then an optional `## Examples` table that gives the
   right answer for named cases. An example states no obligation of its own: a criterion already decides its answer.
 
-There is no `## Tests` section yet. A person settles it before the first delivery that builds an accepted requirement.
+## Tests
+
+The `requirements` plugin's `claim-coverage` and `claims-in-vitest` skills hold the rules for protecting a criterion.
+This section holds what is specific to this repository.
+
+- **Where tests live:** `packages/<name>/tests/`, in Vitest. Tests that install the packed package and run it from
+  outside go in `packages/<name>/tests/installed/`.
+- **Citation:** the criterion's ID starts the test's title, such as `GIT-LIST-001.2: <the rule in words>`. It goes in a
+  `describe` title only when every test inside would fail for that criterion.
+- **Pending:** a test that waits for its code is marked with Vitest's `.fails`. A criterion whose code is not built and
+  that has no test yet has a row under `## Pending` in `packages/<name>/tests/claims.md`.
+- **Accepted gaps:** a row under `## Accepted gaps` in the same file. Only a person accepts one.
+- **Generated inputs:** a criterion about a set of inputs gets a property test, with `it.prop` or `it.effect.prop` from
+  `@effect/vitest`. Leave the seed random. When a failure is worth keeping, add its input as a named case.
+- **Outside programs:** a package that runs a program it does not ship is tested with the real program, on the oldest
+  version the package supports and the current one.
+- **Static check:** none. Find citations and unprotected criteria by searching.
 
 ## Decisions
 
