@@ -10,7 +10,8 @@ const command = Command.make("pathable-git", {}, () => new NoCommand()).pipe(
   Command.withSubcommands([versionCommand])
 )
 
-// A cancelled wizard ends with exit status zero, as if it had answered.
+// Without the wizard, which ends with exit status zero when it is cancelled, as if it had answered, and without the log
+// level, which changes nothing because the executable logs nothing.
 const builtIns = CliConfig.layer({ builtIns: [GlobalFlag.Help, GlobalFlag.Version, GlobalFlag.Completions] })
 
 // A script reads answers from standard output, so no log entry may go there.

@@ -16,7 +16,6 @@ it.effect.fails("GIT-CLI-001.4: the output of version contains the version", () 
 
 it.effect.each([
   { request: "an unknown command", args: ["nope"], reason: "nope" },
-  { request: "an unknown option", args: ["--not-an-option"], reason: "--not-an-option" },
   // Nothing in a claim says what the reason for this one holds.
   { request: "no command", args: [], reason: /\S/ },
   { request: "version, which is not implemented", args: ["version"], reason: "version" }

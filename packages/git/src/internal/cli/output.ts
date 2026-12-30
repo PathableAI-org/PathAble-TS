@@ -19,11 +19,14 @@ export const reportFailure = (cause: Cause.Cause<unknown>) => {
   if (Cause.hasInterruptsOnly(cause)) return Effect.void
   const error = Cause.squash(cause)
   if (!Runtime.getErrorReported(error)) return Effect.void
-  if (isNoCommand(error)) return writeFailure(error.message, error.hint)
+  if (isNoCommand(error)) return writeFailure(error.message, "run pathable-git --help")
   return writeFailure(isNotImplemented(error) ? error.message : String(error))
 }
 
-/** Writes what Effect's command line shows itself. Refused arguments get an error line instead of the help page. */
+/**
+ * Writes what Effect's command line shows itself. It replaces what Effect does for refused arguments, which is to write
+ * the help page to standard output.
+ */
 export const presenter = CliOutput.layerPresenter({
   present: (event) =>
     event._tag === "InvalidInvocation"

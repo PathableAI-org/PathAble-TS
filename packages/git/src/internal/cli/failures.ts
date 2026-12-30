@@ -1,9 +1,7 @@
-import { Effect, Schema } from "effect"
+import { Schema } from "effect"
 
 /** The caller gave no command. */
-export class NoCommand extends Schema.TaggedError<NoCommand>()("NoCommand", {
-  hint: Schema.String.pipe(Schema.withConstructorDefault(Effect.succeed("run pathable-git --help")))
-}) {
+export class NoCommand extends Schema.TaggedError<NoCommand>()("NoCommand", {}) {
   override readonly message = "no command given"
 }
 
