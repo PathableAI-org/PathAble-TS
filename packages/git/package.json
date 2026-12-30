@@ -1,0 +1,32 @@
+{
+  "name": "@pathableai/git",
+  "version": "0.0.0",
+  "description": "Ask questions about a Git repository",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/PathableAI-org/PathAble-TS.git",
+    "directory": "packages/git"
+  },
+  "license": "Unlicense",
+  "sideEffects": false,
+  "type": "module",
+  "exports": {
+    "./package.json": "./package.json"
+  },
+  "bin": {
+    "pathable-git": "./dist/cli.js"
+  },
+  "files": ["dist"],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  },
+  "devDependencies": {
+    "bun": "npm:bun@1.5.0",
+    "deno": "npm:deno@2.9.10",
+    "vitest": "catalog:"
+  },
+  "engines": {
+    "node": ">=24"
+  }
+}

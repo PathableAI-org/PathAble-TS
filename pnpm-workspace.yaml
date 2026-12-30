@@ -20,3 +20,6 @@ saveExact: true
 allowBuilds:
   # dprint installs its platform-specific formatter executable.
   dprint: true
+  # Both put their platform's native program in place. The git package's tests run on them.
+  bun: true
+  deno: true
