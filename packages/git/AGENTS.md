@@ -28,8 +28,9 @@ Each requirement answers the ones that apply to it, as [Edge cases](../../.agent
 - Run the installed `git` as a process, through the `ChildProcessSpawner` that the caller provides. Add no native binding
   and no other Git implementation.
 - Pass arguments as a list, never through a shell. Refuse a revision that starts with `-`, and put paths after `--`.
-- The folder the caller names decides the repository. Remove the inherited variables that select another one, which
-  `git rev-parse --local-env-vars` lists.
+- When the caller names a folder, remove the inherited variables that tell Git where the repository, its files, its index
+  or its objects are. `git rev-parse --local-env-vars` lists them, together with variables that hold settings, which
+  stay. When the caller names no folder, remove none.
 - Never prompt, and never take an optional lock for a read (`--no-optional-locks`).
 
 ## The executable
@@ -50,8 +51,9 @@ Each requirement answers the ones that apply to it, as [Edge cases](../../.agent
 
 - Prefer the commands and formats Git documents as stable for scripts. Ask for NUL-separated output (`-z`) wherever a
   command offers it, and never split file names on lines.
-- Set every option that a person's Git configuration could change, such as rename detection, so the same repository gives
-  the same answer on every machine.
+- Set every option by which a person's Git configuration could change how Git compares or shows things, such as rename
+  detection. Leave the settings that say what the person's files are, such as ignore lists.
+  [GIT-ALL-004](requirements/GIT-ALL-004.md) tells the two apart.
 - A file that is absent at a commit is an answer, not an error. Never turn any other failure into "absent".
 
 ## Tests
