@@ -35,11 +35,12 @@ A package manager command must be considered to choose a runtime if it makes tha
 command that only starts a runtime's own program, which then starts the executable on Node.js, chooses none. The runtime
 of a package manager command that chooses none must be Node.js.
 
-An application must be considered in conflict with this package if it uses a version of Effect that this package does not
-support. An application that uses no Effect of its own is not in conflict.
+An application must be considered in conflict with this package if it uses a version of Effect that this package does
+not support. An application that uses no Effect of its own is not in conflict.
 
 When a supported package manager installs an application that lists this package, this package does not make the
-installation fail, also when npm has no setting for JSR packages, unless the application is in conflict with this package.
+installation fail, also when npm has no setting for JSR packages, unless the application is in conflict with this
+package.
 
 An application must be considered ready for a package manager command if all of the following are true:
 
