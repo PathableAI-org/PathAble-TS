@@ -10,6 +10,13 @@
   "license": "Unlicense",
   "sideEffects": false,
   "type": "module",
+  "imports": {
+    "#runtime": {
+      "bun": "./dist/runtime-bun.js",
+      "deno": "./dist/runtime-deno.js",
+      "default": "./dist/runtime-node.js"
+    }
+  },
   "exports": {
     "./package.json": "./package.json"
   },
@@ -18,13 +25,21 @@
   },
   "files": ["dist"],
   "scripts": {
-    "build": "tsc -p tsconfig.build.json",
+    "build": "tsc -p tsconfig.build.json && node scripts/bundle-runtimes.ts",
     "typecheck": "tsc --noEmit -p tsconfig.json"
   },
   "devDependencies": {
+    "@effect/platform-bun": "4.2.2",
+    "@effect/platform-deno": "4.2.2",
+    "@effect/platform-node": "4.2.2",
     "bun": "npm:bun@1.5.0",
     "deno": "npm:deno@2.9.10",
+    "effect": "catalog:effect",
+    "esbuild": "0.28.1",
     "vitest": "catalog:"
+  },
+  "peerDependencies": {
+    "effect": "~4.2.2"
   },
   "engines": {
     "node": ">=24"

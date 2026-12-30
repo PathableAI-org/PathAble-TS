@@ -3,13 +3,32 @@
 Ask questions about a Git repository, from an [Effect](https://effect.website) v4 program or from the command line: which
 files changed, what a file held at a commit, and what state the checkout is in.
 
-**Status:** planned. Nothing is published yet. [ROADMAP.md](ROADMAP.md) lists what the package will do.
+**Status:** early. Version 0.0.0 has only the command, `pathable-git`, which prints a greeting and its version and answers
+no question yet. The rest of this page describes the first release. [ROADMAP.md](ROADMAP.md) lists what it will do.
 
 ## Who it is for
 
 Authors of programs that act on the state of a repository, such as checks that run only for the files a branch changed,
 Git hooks, code generators and release tools. An executable serves shell scripts, `package.json` scripts and people at a
 terminal, who need an answer without writing a program.
+
+## Run the command
+
+Add the package to an application with `pnpm add --save-dev @pathableai/git` or `npm install --save-dev @pathableai/git`.
+In an entry under `scripts` in the application's `package.json`, use the command for your runtime as it is. To run it
+directly, start it through your package manager:
+
+| Runtime | Command                                        | With pnpm             | With npm             |
+| ------- | ---------------------------------------------- | --------------------- | -------------------- |
+| Node.js | `pathable-git`                                 | `pnpm exec <command>` | `npx -c '<command>'` |
+| Bun     | `bun --bun pathable-git`                       | `pnpm exec <command>` | `npx -c '<command>'` |
+| Deno    | `deno run -A npm:@pathableai/git/pathable-git` | `pnpm exec <command>` | `npx -c '<command>'` |
+
+- `pathable-git --version` prints the installed version and the runtime it ran on.
+- Without `--bun`, Bun starts the command on Node.js.
+- `-A` gives the command every Deno permission.
+- With npm, the quotes and `-c` matter: `npx bun …` downloads Bun instead of using yours.
+- The command ends with a non-zero exit status when it cannot answer, and writes the reason to standard error.
 
 ## How it works
 
@@ -19,7 +38,7 @@ terminal, who need an answer without writing a program.
   separate errors that you can handle one by one.
 - **The executable installs with the package.** Add the package to an application with pnpm or npm, then run it from a
   script, or with `pnpm exec` or `npx`, on Node.js, Bun or Deno. With `npm run` and `npm exec`, put `--` before the
-  options meant for the executable. To use Deno with npm, first tell npm where the JSR registry is.
+  options meant for the executable.
 - **You name the folder.** It alone decides which repository is read, even inside a Git hook.
 - **Your tests need no repository.** A test layer answers in place of `git`, and a temporary repository is there for
   tests that want the real thing.

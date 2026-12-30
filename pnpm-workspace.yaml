@@ -23,3 +23,5 @@ allowBuilds:
   # Both put their platform's native program in place. The git package's tests run on them.
   bun: true
   deno: true
+  # Its install script only replaces a small JavaScript launcher with the program itself, so it need not run.
+  esbuild: false

@@ -32,6 +32,16 @@ Each requirement answers the ones that apply to it, as [Edge cases](../../.agent
   `git rev-parse --local-env-vars` lists.
 - Never prompt, and never take an optional lock for a read (`--no-optional-locks`).
 
+## The executable
+
+- The `#runtime` entry under `imports` in `package.json` picks `src/runtime-<name>.ts`. Code for one runtime goes there
+  and nowhere else.
+- Give the package no dependency that ships, and no peer but `effect`. Effect's platform packages are development
+  dependencies, and `scripts/bundle-runtimes.ts` puts their code, with the licences, in `dist/`. Installed beside the
+  application, they break GIT-CLI-001: the Node.js one needs Redis 5 or later, so the command crashes in a pnpm application
+  that uses Redis 4, and the Deno one needs JSR packages, which npm does not install without extra settings.
+- `effect/cli` is marked unstable and may break in a minor version of Effect, so the peer range allows patches only.
+
 ## Reading its output
 
 - Prefer the commands and formats Git documents as stable for scripts. Ask for NUL-separated output (`-z`) wherever a
