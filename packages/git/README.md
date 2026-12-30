@@ -17,8 +17,9 @@ terminal, who need an answer without writing a program.
 - **Answers are typed.** You get changes, files and commits as data, not text to parse.
 - **Failures are typed.** An unknown commit, a folder that is not a repository, a time-out and a missing `git` are
   separate errors that you can handle one by one.
-- **The executable installs with the package.** Add the package to an application with pnpm, then run it from a script or
-  with `pnpm exec`, on Node.js, Bun or Deno.
+- **The executable installs with the package.** Add the package to an application with pnpm or npm, then run it from a
+  script, or with `pnpm exec` or `npx`, on Node.js, Bun or Deno. With `npm run` and `npm exec`, put `--` before the
+  options meant for the executable. To use Deno with npm, first tell npm where the JSR registry is.
 - **You name the folder.** It alone decides which repository is read, even inside a Git hook.
 - **Your tests need no repository.** A test layer answers in place of `git`, and a temporary repository is there for
   tests that want the real thing.
