@@ -61,7 +61,7 @@ package at version `0.0.0`:
 ```sh
 pnpm install && pnpm build
 pnpm --filter @pathableai/<name> publish --access public
-npm trust github @pathableai/<name> --file release.yml --repo PathableAI-org/PathAble-TS --env npm --allow-publish
+npm trust github @pathableai/<name> --file publish.yml --repo PathableAI-org/PathAble-TS --env npm --allow-publish
 ```
 
 Then release within two days: npm drops a trusted publisher that has not published by then.

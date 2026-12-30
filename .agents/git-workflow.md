@@ -61,7 +61,7 @@ carries a changeset in `.changeset/`. Tests, requirements, glossaries, root tool
 
 ## Releases
 
-- When changesets land on `main`, `.github/workflows/release.yml` opens or updates the `ci: version packages` pull
+- When changesets land on `main`, `.github/workflows/publish.yml` opens or updates the `ci: version packages` pull
   request. A person's merge of it approves the release: the workflow then publishes to npm without asking again. An
   agent never merges or enqueues it.
 - The workflow publishes any version on `main` that npm lacks, so only that pull request changes a package's `version`.
