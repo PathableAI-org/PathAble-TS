@@ -196,6 +196,9 @@ catalogs:
     '@effect/platform-node':
       specifier: 4.2.2
       version: 4.2.2
+    '@effect/vitest':
+      specifier: 4.2.2
+      version: 4.2.2
     effect:
       specifier: 4.2.2
       version: 4.2.2
@@ -273,6 +276,9 @@ importers:
       '@effect/platform-node':
         specifier: catalog:effect
         version: 4.2.2(effect@4.2.2)(redis@6.4.0)
+      '@effect/vitest':
+        specifier: catalog:effect
+        version: 4.2.2(effect@4.2.2)(vitest@5.1.2(@types/node@26.6.12)(vite@8.4.6(@types/node@26.6.12)(esbuild@0.28.1)(yaml@2.9.1)))
       bun:
         specifier: npm:bun@1.5.0
         version: 1.5.0
@@ -593,6 +599,12 @@ packages:
   '@effect/tsgo@0.80.0':
     resolution: {integrity: sha512-Daom5OUeRo1ShSkudDJF3kGiJnVqNcr1e13KpvIHkRcobXfLcSUVWpq/zdv/gUbXvG/U06H/Wk7fZaLUz8PtkQ==}
     hasBin: true
+
+  '@effect/vitest@4.2.2':
+    resolution: {integrity: sha512-AGtOutaOrjsVsRKEcx+1cn8Q+uySJNGrXS30QlHWEs0RpphJ7oWw6Z8KC0oB2frQk/Te0zwwSBBcr307nvYpzw==}
+    peerDependencies:
+      effect: ^4.2.2
+      vitest: '>=5.0.0 <6.0.0'
 
   '@esbuild/aix-ppc64@0.28.1':
     resolution: {integrity: sha512-Svl7tq8k/08+p6CXPpRjQ1fKX+1odH/BQbb48fV6fj3CWHhsoIOoY87w1oHXm0qEpkIK3ZfVgp0hed3XBXzXMQ==}
@@ -2420,6 +2432,11 @@ snapshots:
       '@effect/tsgo-linux-x64': 0.80.0
       '@effect/tsgo-win32-arm64': 0.80.0
       '@effect/tsgo-win32-x64': 0.80.0
+
+  '@effect/vitest@4.2.2(effect@4.2.2)(vitest@5.1.2(@types/node@26.6.12)(vite@8.4.6(@types/node@26.6.12)(esbuild@0.28.1)(yaml@2.9.1)))':
+    dependencies:
+      effect: 4.2.2
+      vitest: 5.1.2(@types/node@26.6.12)(vite@8.4.6(@types/node@26.6.12)(esbuild@0.28.1)(yaml@2.9.1))
 
   '@esbuild/aix-ppc64@0.28.1':
     optional: true

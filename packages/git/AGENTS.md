@@ -45,7 +45,9 @@ Each requirement answers the ones that apply to it, as [Edge cases](../../.agent
 - `effect/cli` is marked unstable and may break in a minor version of Effect, so the peer range allows patches only. The
   bundled code is built for the platform packages' own version: when they move, raise the lowest `effect` in the peer
   range to the same version.
-- Send nothing about a failure to standard output. `src/cli.ts` changes the places where Effect does.
+- Send nothing about a failure to standard output. `src/internal/cli/` changes the places where Effect does.
+- `src/internal/cli/` holds the `effect/cli` wiring, and a command's handler only translates its arguments. `src/cli.ts`
+  stays thin: it passes the runtime and the version to `main`.
 
 ## Reading its output
 
@@ -60,8 +62,8 @@ Each requirement answers the ones that apply to it, as [Edge cases](../../.agent
 
 These add to [Tests](../../.agents/planning.md#tests) in the planning file.
 
-- Test each criterion through the exports, against a real temporary repository and the `git` on `PATH`. Never test a
-  parser against output typed in by hand.
+- Test each criterion through the exports, or for the executable also in memory through its `main`, against a real
+  temporary repository and the `git` on `PATH`. Never test a parser against output typed in by hand.
 - Generate the repository, and work out the expected answer from what was generated, never by asking `git`. Where Git's
   own algorithm decides the answer, such as for renames, added lines and merges, build cases that have only one right
   answer.
