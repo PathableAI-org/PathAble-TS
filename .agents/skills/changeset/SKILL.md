@@ -28,13 +28,13 @@ follow.
    action. For a breaking group, the `**Migration**` paragraph covers every rename and removal from step 1, each with
    what to use instead.
 5. **Supersede.** If any item removes, renames or reverses something, search the pending `.changeset/*.md` files for it
-   by export, error tag, command, option and entry point, and fix each match as [Superseded
-   changesets](#superseded-changesets) says. Done when no pending changeset describes something consumers of this
+   by export, error tag, command, option and entry point, and fix each match as
+   [Superseded changesets](#superseded-changesets) says. Done when no pending changeset describes something consumers of this
    release will not receive.
 6. **Check.** Read each summary sentence by sentence against [Writing the summary](#writing-the-summary): one kind of
-   change, the headline form, every body sentence an effect, cause or action, nothing from the excluded list, the
-   breaking markers and the style rules. Rewrite each sentence that fails. Confirm each bump against [the bump
-   table](#choosing-the-bump). Done when every sentence passes.
+   change, the headline form, every body sentence an effect, cause or action, nothing from the excluded list, and the
+   breaking markers. Rewrite each sentence that fails. Confirm each bump against
+   [the bump table](#choosing-the-bump). Done when every sentence passes.
 
 When reviewing someone else's changesets, run steps 1 to 6 against the diff and report each difference from the
 changesets they wrote, quoting each sentence that fails a rule.
@@ -54,8 +54,8 @@ One pull request may carry several changesets. Each names one package: two packa
 
 ## The public contract
 
-The bump is judged against what consumers can depend on: [the package's public
-contract](../../package-rules.md#public-contract), plus, for a package with an executable, its command name, options,
+The bump is judged against what consumers can depend on:
+[the package's public contract](../../package-rules.md#public-contract), plus, for a package with an executable, its command name, options,
 exit statuses and any output its requirements promise.
 
 Not part of the contract:
