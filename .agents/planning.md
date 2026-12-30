@@ -57,7 +57,8 @@ Every package keeps requirements and none keeps a spec.
 - **IDs:** `<PACKAGE>-<AREA>-<NNN>`, such as `GIT-LIST-001`. The first part is the package's folder name in capitals,
   without hyphens. The area is `ALL` for what holds for everything the package does, or one word for a feature. A
   criterion's ID adds a dot and a number, such as `GIT-LIST-001.2`.
-- **Who relies on them:** programs that call the package. Write "a program" or "the caller", never a named project.
+- **Who relies on them:** programs that call the package and, when it has an executable, the people and scripts that run
+  it. Write "a program" or "the caller", never a named project.
 - **Terms:** the package's `GLOSSARY.md`.
 - **Interface:** say in words what a caller asks and what it learns, failures included. Never name an export, a type or
   an error tag. Those are the interface, which the delivery settles, although a caller would have to be told before one

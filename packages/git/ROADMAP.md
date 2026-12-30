@@ -21,3 +21,7 @@ What `@pathableai/git` will do. A ticked item is on `main`, and the changelog sa
 - [ ] **Temporary checkout:** another commit in its own folder, removed even when your program fails or is interrupted.
 - [ ] **Merge analysis:** the commits on the main line since a point, their parents, and the result of a trial merge with
       its conflicts.
+
+## Release not decided
+
+- [ ] **Executable:** ask from a script or a terminal, on Node.js, Bun or Deno, with nothing to install but the package.

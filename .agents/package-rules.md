@@ -40,9 +40,9 @@ These rules hold for everything under `packages/`.
 
 ## Requirements and specs
 
-- Every package keeps requirements, in `packages/<name>/requirements/`. They say what a program that calls the package
-  can rely on, one requirement in each file. [Requirements](planning.md#requirements) in the planning file has the
-  rules.
+- Every package keeps requirements, in `packages/<name>/requirements/`. They say what a program that calls the package, or
+  a person or script that runs its executable, can rely on, one requirement in each file.
+  [Requirements](planning.md#requirements) in the planning file has the rules.
 - The accepted requirement comes before the code. Behaviour that a caller relies on is built only once a requirement on
   `main` states it.
 - Requirements hold behaviour, in words. Export names, types, error tags and service keys belong to the code, its JSDoc
