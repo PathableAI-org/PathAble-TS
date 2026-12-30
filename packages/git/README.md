@@ -3,8 +3,9 @@
 Ask questions about a Git repository, from an [Effect](https://effect.website) v4 program or from the command line: which
 files changed, what a file held at a commit, and what state the checkout is in.
 
-**Status:** early. Version 0.0.0 has only the command, `pathable-git`, which prints a greeting and its version and answers
-no question yet. [How it works](#how-it-works) describes the first release, and [ROADMAP.md](ROADMAP.md) lists what it will do.
+**Status:** early. The package has only the command, `pathable-git`, which prints a greeting and its version and answers no
+question yet. [How it works](#how-it-works) describes the first full release, and [ROADMAP.md](ROADMAP.md) lists what it
+will do.
 
 ## Who it is for
 

@@ -14,7 +14,7 @@
 Every pull request is **routine** or **needs a person**. When unsure, it needs a person. It needs a person when it:
 
 - adds, removes or renames a package;
-- makes a [breaking change](#changesets) to a package's
+- makes a [breaking change](skills/changeset/SKILL.md#choosing-the-bump) to a package's
   [public contract](package-rules.md#public-contract);
 - adds a runtime or peer dependency to a package, or changes the range of one;
 - changes a check, a guardrail or automation: anything under `.github/`, `.husky/`, `.claude/`, `lint/` or `scripts/`,
@@ -25,7 +25,8 @@ Every pull request is **routine** or **needs a person**. When unsure, it needs a
 - accepts a gap in the tests of a requirement's acceptance criterion;
 - adds a spec to a package.
 
-A **release pull request** (`ci: version packages`) is a person's alone to merge. A person's request to wait, or a `hold`
+A **release pull request** (`ci: version packages`) is a person's alone to merge. A person's request to wait, or a
+`hold`
 label, stops any pull request.
 
 ## Merge
@@ -40,28 +41,13 @@ Never enable auto-merge.
 
 ## Changesets
 
-A pull request that changes what a package ships (its built code, types, `README.md` or `package.json` contract fields)
-carries a changeset in `.changeset/`. Tests, requirements, glossaries, root tooling and agent guidance need none.
-
-- One changeset names one package and describes one kind of change. Two packages that change take two changesets.
-- The bump follows the version line of that package:
-
-  | Change                                                     | Below 1.0.0              | From 1.0.0 |
-  | ---------------------------------------------------------- | ------------------------ | ---------- |
-  | Breaking: existing code stops compiling or changes meaning | `minor`, marked breaking | `major`    |
-  | Addition                                                   | `minor`                  | `minor`    |
-  | Fix or documentation                                       | `patch`                  | `patch`    |
-
-- Only a person decides to take a package to 1.0.0, so never use `major` below it.
-- Write for a consumer who scans the changelog. The first sentence names the export that changed and what it does now.
-  Leave out how the change was made.
-- A breaking changeset below 1.0.0 starts with `**Breaking change**:` and ends with a `**Migration**:` paragraph that
-  says what to write instead.
-- A change that alters what a pending changeset describes edits or deletes that changeset.
+A pull request that changes what a package ships carries a changeset in `.changeset/`. The [`changeset`
+skill](skills/changeset/SKILL.md) owns the rules: when one is needed, the bump, what counts as breaking, and how to
+write the summary. Load it to write or review one.
 
 ## Releases
 
-- When changesets land on `main`, `.github/workflows/release.yml` opens or updates the `ci: version packages` pull
+- When changesets land on `main`, `.github/workflows/publish.yml` opens or updates the `ci: version packages` pull
   request. A person's merge of it approves the release: the workflow then publishes to npm without asking again. An
   agent never merges or enqueues it.
 - The workflow publishes any version on `main` that npm lacks, so only that pull request changes a package's `version`.
