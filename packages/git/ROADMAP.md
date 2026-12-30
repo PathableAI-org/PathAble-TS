@@ -9,8 +9,9 @@ What `@pathableai/git` will do. A ticked item is on `main`, and the changelog sa
       whether one commit contains another.
 - [ ] **Read at a commit:** a file's text or bytes, or that it is not there, and every file under a folder with its
       content ID.
-- [ ] **List changes:** files added, modified, deleted, renamed or copied between two commits, since a branch point, or up
+- [ ] **List changes:** files added, modified, deleted or changed in type between two commits, since a branch point, or up
       to the working files.
+- [ ] **Suggest renames:** which deleted and added files are likely to be one file that moved.
 - [ ] **Added lines:** the lines a change adds to a file.
 - [ ] **Inspect the checkout:** uncommitted, untracked, ignored, tracked and conflicted files, and a file's content ID.
 - [ ] **Snapshot:** the tree or commit your uncommitted work would make, leaving the index, branches and stash alone.

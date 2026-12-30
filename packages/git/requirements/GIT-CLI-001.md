@@ -50,7 +50,8 @@ An application must be considered ready for a package manager command if all of 
 - if that package manager is npm and the command chooses Deno, npm was set to fetch JSR packages from the JSR registry
   when it installed that dependency;
 - the runtime of the command is supported, and the machine has it;
-- the machine has a version of `git` that this package supports;
+- the executable can start a version of Git that this package supports, on the machine or through a program that the
+  caller names;
 - the command gives its runtime every permission that the executable needs, if that runtime asks for permissions.
 
 The request of a command must be considered what the package manager and the runtime pass on to the executable. An
@@ -64,12 +65,15 @@ request is handled on the runtime of that command. The caller need not install a
 anything or change a setting of the package manager or the runtime first, apart from the npm setting for JSR packages if
 the command chooses Deno.
 
+A request must be considered answered if the executable has written its whole answer. A request is therefore not
+answered when the disk is full, or when the program that reads the answer ends too early.
+
 When the caller asks for the version, the executable reports the version of this package that is installed in the
 application. When the executable has answered a request, it ends with exit status zero, also when the answer is "no" or
 that nothing was found. When it has received a request and not answered it, for any reason, it ends with a non-zero exit
 status, and it tells the caller why, unless the executable itself was ended from outside before it could. It gives the
 reason apart from its answers, so that a script that reads the answer does not receive the reason in its place. A
-request about a repository has no answer when the folder it is about is in no repository.
+request about a repository has no answer when Git finds no repository for it.
 
 This requirement promises nothing for any of the following:
 
@@ -93,8 +97,8 @@ and should not need it for this one command. A caller that has to install someth
 fails on another machine.
 
 A script reads the exit status to decide whether to go on, so a failure that looks like success lets a build continue on
-a wrong answer. An exit status alone does not tell a person what to fix, and a reason mixed into the answers could be
-taken for one.
+a wrong answer. An answer that was cut off looks like a complete one, so only the exit status tells them apart. An exit
+status alone does not tell a person what to fix, and a reason mixed into the answers could be taken for one.
 
 ## Acceptance criteria
 
@@ -114,8 +118,8 @@ taken for one.
 - **GIT-CLI-001.5:** When the executable has answered a request, it ends with exit status zero, also when the answer is
   "no" or that nothing was found.
 - **GIT-CLI-001.6:** When the executable has received a request and not answered it, for any reason, it ends with a
-  non-zero exit status. A request about a repository, for a folder that is in no repository, is one that it has not
-  answered.
+  non-zero exit status. A request about a repository, when Git finds no repository for it, is one that it has not
+  answered. So is a request whose answer it could not write whole.
 - **GIT-CLI-001.7:** When the executable has received a request and not answered it, it tells the caller why, unless the
   executable itself was ended from outside before it could.
 - **GIT-CLI-001.8:** When the executable tells the caller why it has not answered, a script that reads the executable's
@@ -141,5 +145,6 @@ taken for one.
 | The caller asks which files changed, and none did                                                            | It ends with exit status zero                                   |
 | The caller asks for something the executable does not know                                                   | It ends with a non-zero exit status and says why                |
 | The caller asks which files changed in a folder that is in no repository                                     | It ends with a non-zero exit status and says why                |
-| The caller asks which files changed, and `git` is missing from the machine                                   | It ends with a non-zero exit status and says why                |
+| The caller asks which files changed, `git` is missing from the machine, and the caller names no other        | It ends with a non-zero exit status and says why                |
+| The caller sends the answer to a file, and the disk is full                                                  | It ends with a non-zero exit status and says why                |
 | The caller runs `npm exec <command> --version`, and npm keeps `--version` for itself                         | npm answers, and the executable gets no request for its version |
