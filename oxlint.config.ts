@@ -6,6 +6,7 @@ import effectDiagnostics from "./lint/effect-diagnostics.ts"
 import { effectFnRestriction, restrictedSyntax } from "./lint/selectors.ts"
 
 const effectConventions = fileURLToPath(new URL("./lint/effect-conventions.js", import.meta.url))
+const packageImports = fileURLToPath(new URL("./lint/package-imports.js", import.meta.url))
 const restrictedSyntaxPlugin = fileURLToPath(new URL("./lint/restricted-syntax.js", import.meta.url))
 
 /**
@@ -24,7 +25,7 @@ export default defineConfig({
     "**/dist/**",
     "**/coverage/**"
   ],
-  jsPlugins: [effectConventions, restrictedSyntaxPlugin],
+  jsPlugins: [effectConventions, packageImports, restrictedSyntaxPlugin],
   options: {
     denyWarnings: true,
     reportUnusedDisableDirectives: "error",
@@ -203,6 +204,18 @@ export default defineConfig({
       files: ["**/tests/**/*.ts"],
       rules: {
         "pathable-syntax/no-restricted-syntax": ["error", ...restrictedSyntax]
+      }
+    },
+    {
+      files: ["packages/**"],
+      rules: { "pathable-packages/no-outside-imports": "error" }
+    },
+    {
+      files: ["**/*.test.ts"],
+      plugins: ["vitest"],
+      rules: {
+        "vitest/expect-expect": "error",
+        "vitest/valid-expect": "error"
       }
     },
     {
