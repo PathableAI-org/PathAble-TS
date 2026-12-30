@@ -16,7 +16,7 @@ second column is true:
 | Cause                 | Condition                                                                                                     | Detail                            |
 | --------------------- | ------------------------------------------------------------------------------------------------------------- | --------------------------------- |
 | No repository         | the folder does not exist, or Git finds no repository                                                         | the folder                        |
-| No Git                | the folder exists, and the Git program is given as a relative path or cannot be started                       | the program                       |
+| No Git                | the folder exists, and the Git program cannot be started                                                      | the program                       |
 | Out of time           | the time limit passed                                                                                         | the time limit                    |
 | Commit not found      | an argument given as the name of a commit, or `HEAD`, does not resolve to exactly one commit                  | the argument, or `HEAD`           |
 | No shared history     | the command needs a branch point, the two commits have none, and their history is complete                    | the two commits                   |
