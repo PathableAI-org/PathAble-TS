@@ -31,13 +31,27 @@ const bundle = (runtime: string, condition: string) =>
 
 const bundles = await Promise.all([bundle("node", "node"), bundle("bun", "bun"), bundle("deno", "deno")])
 
+/** Every file that has code in a bundle, relative to the package's folder. */
+const bundledFiles = [
+  ...new Set(
+    bundles
+      .flatMap(({ metafile }) => Object.values(metafile.outputs))
+      .flatMap(({ inputs }) => Object.entries(inputs))
+      .filter(([, { bytesInOutput }]) => bytesInOutput > 0)
+      .map(([path]) => path)
+  )
+]
+
 /** The folder of each package that has code in a bundle. */
 const packageFolders = new Set(
-  bundles
-    .flatMap(({ metafile }) => Object.values(metafile.outputs))
-    .flatMap(({ inputs }) => Object.entries(inputs))
-    .filter(([, { bytesInOutput }]) => bytesInOutput > 0)
-    .flatMap(([path]) => /^.*\/node_modules\/(?:@[^/]+\/)?[^/]+/.exec(path)?.[0] ?? [])
+  bundledFiles.flatMap((path) => /^.*\/node_modules\/(?:@[^/]+\/)?[^/]+/.exec(path)?.[0] ?? [])
+)
+
+/** Notices in comments of the bundled files. Some name authors that their package's `LICENSE` does not. */
+const fileNotices = new Set(
+  bundledFiles.flatMap((path) =>
+    readFileSync(resolve(root, path), "utf8").match(/^\/\/ (?:Copyright|Ported from) .*$/gm) ?? []
+  )
 )
 
 /** The bundled packages under each licence text, since several share one. Fails when a package has no `LICENSE`. */
@@ -53,7 +67,10 @@ for (const folder of [...packageFolders].sort()) {
 
 writeFileSync(
   resolve(root, "dist/THIRD-PARTY-LICENSES.txt"),
-  [...packagesByLicence]
-    .map(([licence, packages]) => `The runtime-*.js files contain code from ${packages.join(", ")}:\n\n${licence}\n`)
-    .join("\n---\n\n")
+  [
+    ...[...packagesByLicence].map(([licence, packages]) =>
+      `The runtime-*.js files contain code from ${packages.join(", ")}:\n\n${licence}\n`
+    ),
+    `Some of that code also carries these notices:\n\n${[...fileNotices].sort().join("\n")}\n`
+  ].join("\n---\n\n")
 )
