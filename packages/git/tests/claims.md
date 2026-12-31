@@ -17,7 +17,6 @@ instead.
 | GIT-CLI-002.1, GIT-CLI-002.2, GIT-CLI-002.3, GIT-CLI-002.4, GIT-CLI-002.5, GIT-CLI-002.6, GIT-CLI-002.7, GIT-CLI-002.8, GIT-CLI-002.9                                                                                               | All of it                                                                    | The JSON option and the first list |
 | GIT-LIST-001.1, GIT-LIST-001.2, GIT-LIST-001.3, GIT-LIST-001.4, GIT-LIST-001.5, GIT-LIST-001.6, GIT-LIST-001.7, GIT-LIST-001.8, GIT-LIST-001.9, GIT-LIST-001.10, GIT-LIST-001.11, GIT-LIST-001.12, GIT-LIST-001.13, GIT-LIST-001.14 | All of it                                                                    | The changes command                |
 | GIT-LIST-002.1, GIT-LIST-002.2, GIT-LIST-002.3, GIT-LIST-002.4, GIT-LIST-002.5, GIT-LIST-002.6, GIT-LIST-002.7, GIT-LIST-002.8, GIT-LIST-002.9, GIT-LIST-002.10, GIT-LIST-002.11, GIT-LIST-002.12, GIT-LIST-002.13, GIT-LIST-002.14 | All of it                                                                    | The changes command                |
-| GIT-CLI-001.6, GIT-CLI-001.7                                                                                                                                                                                                        | An answer that cannot be written whole                                       | The answer of the version command  |
 
 ## Accepted gaps
 
