@@ -32,6 +32,7 @@
     "@effect/platform-bun": "catalog:effect",
     "@effect/platform-deno": "catalog:effect",
     "@effect/platform-node": "catalog:effect",
+    "@effect/vitest": "catalog:effect",
     "bun": "npm:bun@1.5.0",
     "deno": "npm:deno@2.9.10",
     "effect": "catalog:effect",
