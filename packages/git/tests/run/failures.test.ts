@@ -1,4 +1,4 @@
-import { describe, expect, it } from "@effect/vitest"
+import { beforeAll, describe, expect, it } from "@effect/vitest"
 import { Duration, Effect, Fiber, Schedule } from "effect"
 import { TestClock } from "effect/testing"
 import { execFileSync } from "node:child_process"
@@ -9,6 +9,15 @@ import type { GitOutput } from "../../src/git.js"
 import { folder, here, inherited, outside, run, runWith, script, ways } from "./setup.js"
 
 const missing = join(outside, "missing")
+/** A file where a folder is expected. */
+const file = join(outside, "file")
+/** A working folder whose repository is gone, as after its main checkout was deleted. */
+const orphan = folder("orphan")
+
+beforeAll(() => {
+  writeFileSync(file, "")
+  writeFileSync(join(orphan, ".git"), `gitdir: ${join(missing, ".git/worktrees/orphan")}\n`)
+})
 
 describe("GitError", () => {
   it("has its reason as its cause", () => {
@@ -20,7 +29,9 @@ describe("GitError", () => {
 describe("git.run fails with RepositoryNotFound", () => {
   it.effect.each([
     { args: ["status"], folder: missing, state: "that does not exist" },
+    { args: ["status"], folder: file, state: "that is a file" },
     { args: ["status"], folder: outside, state: "from which Git finds no repository" },
+    { args: ["status"], folder: orphan, state: "whose repository is gone" },
     // Git reports this one with another exit code and in other words.
     { args: ["diff"], folder: outside, state: "from which git diff finds no repository" }
   ])("for a folder $state", ({ args, folder: named }) =>
@@ -65,6 +76,12 @@ describe("git.run fails with GitNotStarted", () => {
       })
     }), { fails: true })
 
+  it.effect.fails("when the arguments are too long to start a program", () =>
+    Effect.gen(function*() {
+      const { reason } = yield* Effect.flip(run(["log", "--grep", "a".repeat(2 * 1024 * 1024)]))
+      expect(reason).toMatchObject({ _tag: "GitNotStarted", cause: expect.anything() as unknown, program: "git" })
+    }))
+
   it.effect.fails("when git is not installed", () =>
     Effect.gen(function*() {
       const { reason } = yield* inherited({ env: { PATH: folder("empty") } }, Effect.flip(run(["status"])))
@@ -82,13 +99,15 @@ describe("git.run fails with GitFailed", () => {
       expect(error).toMatchObject({ _tag: "GitError", method: "run", reason })
     }))
 
-  it.effect.fails("when Git fails for another reason in a folder without a repository", () =>
+  it.effect.each([
+    { args: ["config", "example.key"], exitCode: 1, state: "a setting is not set, in a folder without a repository" },
+    { args: ["ls-remote", missing], exitCode: 128, state: "a remote is missing, in a folder without a repository" },
+    { args: ["ls-remote", missing], exitCode: 128, folder: here, state: "a remote is missing, in a repository" }
+  ])("when $state", ({ args, exitCode, folder: named = outside }) =>
     Effect.gen(function*() {
-      // Git gives 1 for a setting that is not set.
-      const args = ["config", "example.key"]
-      const { reason } = yield* Effect.flip(runWith({ folder: outside }, args))
-      expect(reason).toMatchObject({ _tag: "GitFailed", args, exitCode: 1 })
-    }))
+      const { reason } = yield* Effect.flip(runWith({ folder: named }, args))
+      expect(reason).toMatchObject({ _tag: "GitFailed", args, exitCode })
+    }), { fails: true })
 
   it.effect.fails("without an exit code when something else ends Git", () =>
     Effect.gen(function*() {

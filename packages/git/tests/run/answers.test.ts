@@ -88,6 +88,14 @@ describe("git.run returns", () => {
       expect({ stderr, text }).toStrictEqual({ stderr: "message\n", text: "answer\n" })
     }))
 
+  it.effect.fails("much standard error as the same text", () =>
+    Effect.gen(function*() {
+      // The mark takes three bytes, which makes the pieces that Git writes end in the middle of a character.
+      const stdin = `\u{feff}${"é".repeat(large)}`
+      const { stderr } = yield* run(script("cat >&2"), { stdin })
+      expect(stderr === stdin).toBe(true)
+    }))
+
   it.effect.each([
     { first: "standard output", text: `head -c ${String(large)} /dev/zero; head -c ${String(large)} /dev/zero >&2` },
     { first: "standard error", text: `head -c ${String(large)} /dev/zero >&2; head -c ${String(large)} /dev/zero` }
@@ -127,6 +135,17 @@ describe("git.run and the exit code", () => {
       }),
     { fails: true }
   )
+
+  // The property above meets each of these only now and then.
+  it.effect.each([
+    { exitCode: 0, exitCodes: [1], state: "only 1 is accepted" },
+    { exitCode: 0, exitCodes: [], state: "no code is accepted" },
+    { exitCode: 129, exitCodes: undefined, state: "no accepted codes are named" }
+  ])("fails with $exitCode when $state", ({ exitCode, exitCodes }) =>
+    Effect.gen(function*() {
+      const { reason } = yield* Effect.flip(run(ending(exitCode), { exitCodes }))
+      expect(reason).toMatchObject({ _tag: "GitFailed", exitCode })
+    }), { fails: true })
 
   it.effect.prop(
     "accepts only 0 by default",

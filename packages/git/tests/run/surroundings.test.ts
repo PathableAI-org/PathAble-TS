@@ -2,19 +2,7 @@ import { describe, expect, it } from "@effect/vitest"
 import { Effect } from "effect"
 import { readFileSync, utimesSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
-import {
-  createRepository,
-  folder,
-  here,
-  inherited,
-  outside,
-  run,
-  runOverriding,
-  runWith,
-  script,
-  there,
-  ways
-} from "./setup.js"
+import { createRepository, folder, here, inherited, run, runOverriding, runWith, script, there, ways } from "./setup.js"
 
 /** Variables that make Git take a setting from its environment. */
 const setting = { GIT_CONFIG_COUNT: "1", GIT_CONFIG_KEY_0: "example.key", GIT_CONFIG_VALUE_0: "from the environment" }
@@ -44,6 +32,13 @@ describe("git.run takes from the settings", () => {
       }),
     { fails: true }
   )
+
+  it.effect.fails("those of Git.layer that withSettings does not override", () =>
+    Effect.gen(function*() {
+      const base = { env: { FIRST: "layer", SECOND: "layer" }, folder: here }
+      const { text } = yield* runOverriding({ env: { SECOND: "call" } }, script("echo $FIRST $SECOND $(pwd)"), base)
+      expect(text).toBe(`layer call ${here}\n`)
+    }))
 
   it.effect.fails("the variables to remove from those it inherits", () =>
     Effect.gen(function*() {
@@ -121,61 +116,104 @@ describe("git.run and the variables that tell Git where a repository is", () => 
     { fails: true }
   )
 
-  it.effect.fails("keeps the inherited variables that hold Git settings when a folder is named", () =>
+  it.effect.each([
+    { env: setting, variable: "GIT_CONFIG_COUNT" },
+    // Git sets this one for the programs it starts.
+    { env: { GIT_CONFIG_PARAMETERS: "'example.key'='from the environment'" }, variable: "GIT_CONFIG_PARAMETERS" }
+  ])("keeps the Git settings in an inherited $variable when a folder is named", ({ env }) =>
     Effect.gen(function*() {
-      const { text } = yield* inherited({ env: setting }, run(["config", "example.key"]))
+      const { text } = yield* inherited({ env }, run(["config", "example.key"]))
       expect(text).toBe("from the environment\n")
-    }))
+    }), { fails: true })
 })
 
-describe("git.run makes Git", () => {
-  it.effect.each([true, false])(
-    "follow a person's own display settings, each set to %s",
-    (value) =>
+describe("git.run leaves in effect", () => {
+  const names = ["color.ui", "core.quotePath", "diff.noprefix", "diff.renames", "status.renames", "status.short"]
+  const sources = [
+    { place: "home folder", variables: (path: string) => ({ HOME: path }) },
+    {
+      place: "machine",
+      variables: (path: string) => ({ GIT_CONFIG_NOSYSTEM: "0", GIT_CONFIG_SYSTEM: join(path, ".gitconfig") })
+    }
+  ]
+
+  it.effect.each(sources.flatMap((source) => [true, false].map((value) => ({ ...source, value }))))(
+    "the display settings of a person's $place, each set to $value",
+    ({ place, value, variables }) =>
       Effect.gen(function*() {
-        const names = ["color.ui", "core.quotePath", "diff.renames", "status.renames", "status.short"]
-        const HOME = folder(`personal-${String(value)}`)
-        writeFileSync(
-          join(HOME, ".gitconfig"),
-          names.map((name) => `[${name.replace(".", "] ")} = ${String(value)}\n`).join("")
-        )
-        const seen = yield* Effect.forEach(names, (name) => inherited({ env: { HOME } }, run(["config", name])))
+        const path = folder(`${place}-${String(value)}`)
+        const lines = names.map((name) => `[${name.replace(".", "] ")} = ${String(value)}\n`)
+        writeFileSync(join(path, ".gitconfig"), lines.join(""))
+        const env = variables(path)
+        const seen = yield* Effect.forEach(names, (name) => inherited({ env }, run(["config", name])))
         expect(seen.map(({ text }) => text)).toStrictEqual(names.map(() => `${String(value)}\n`))
       }),
     { fails: true }
   )
+})
 
-  it.effect.fails("take no optional lock", () =>
-    Effect.gen(function*() {
-      const path = folder("optional-lock")
-      createRepository(path)
-      const index = join(path, ".git/index")
-      const before = readFileSync(index)
-      // Git would now take the lock to record the new time of the file.
-      utimesSync(join(path, "file"), 0, 0)
-      yield* runWith({ folder: path }, ["status"])
-      expect(readFileSync(index).equals(before)).toBe(true)
-    }))
+describe("git.run makes Git", () => {
+  /** Variables that ask for the opposite of what the tests expect. */
+  const contrary = {
+    GIT_OPTIONAL_LOCKS: "1",
+    GIT_TERMINAL_PROMPT: "1",
+    LANG: "fr_FR.UTF-8",
+    LANGUAGE: "fr",
+    LC_ALL: "fr_FR.UTF-8",
+    LC_MESSAGES: "fr_FR.UTF-8"
+  }
+  const circumstances = [
+    { circumstance: "when no folder is named", settings: () => ({}) },
+    { circumstance: "when a folder is named", settings: (path: string) => ({ folder: path }) },
+    {
+      circumstance: "against the variables in the settings",
+      settings: (path: string) => ({ env: contrary, folder: path })
+    }
+  ]
 
-  it.effect.fails("fail where it would ask for a password in the terminal", () =>
-    Effect.gen(function*() {
-      const stdin = "protocol=https\nhost=example.com\n\n"
-      const { reason } = yield* Effect.flip(run(["credential", "fill"], { stdin }))
-      // Without a terminal, Git fails to ask as well, with another message.
-      expect(reason).toMatchObject({
-        _tag: "GitFailed",
-        stderr: expect.stringContaining("terminal prompts disabled") as unknown
-      })
-    }))
+  it.effect.each(circumstances)(
+    "take no optional lock, $circumstance",
+    ({ circumstance, settings }) =>
+      Effect.gen(function*() {
+        const path = folder(`lock ${circumstance}`)
+        createRepository(path)
+        const index = join(path, ".git/index")
+        const before = readFileSync(index)
+        // Git would now take the lock to record the new time of the file.
+        utimesSync(join(path, "file"), 0, 0)
+        yield* inherited({ cwd: path, env: contrary }, runWith(settings(path), ["status"]))
+        expect(readFileSync(index).equals(before)).toBe(true)
+      }),
+    { fails: true }
+  )
+
+  it.effect.each(circumstances)(
+    "fail where it would ask for a password in the terminal, $circumstance",
+    ({ settings }) =>
+      Effect.gen(function*() {
+        const stdin = "protocol=https\nhost=example.com\n\n"
+        const answer = runWith(settings(here), ["credential", "fill"], { stdin })
+        const { reason } = yield* Effect.flip(inherited({ cwd: here, env: contrary }, answer))
+        // Without a terminal, Git fails to ask as well, with another message.
+        expect(reason).toMatchObject({
+          _tag: "GitFailed",
+          stderr: expect.stringContaining("terminal prompts disabled") as unknown
+        })
+      }),
+    { fails: true }
+  )
 
   // The machine may not have Git's translations, so this looks at the language that Git is asked for. No locale, C and
   // POSIX make Git ignore LANGUAGE everywhere, and C.UTF-8 only with some versions of the C library.
-  it.effect.fails("write its messages in English", () =>
-    Effect.gen(function*() {
-      const env = { LANG: "fr_FR.UTF-8", LANGUAGE: "fr", LC_ALL: "fr_FR.UTF-8", LC_MESSAGES: "fr_FR.UTF-8" }
-      const answer = runWith({ folder: outside }, script("echo \"${LC_ALL:-${LC_MESSAGES:-$LANG}} $LANGUAGE\""))
-      expect((yield* inherited({ env }, answer)).text).toMatch(
-        /^(?:(?:C|POSIX|) .*|(?:C\.(?:UTF-8|utf8)|en\S*) (?:en\S*)?)\n$/
-      )
-    }))
+  it.effect.each(circumstances)(
+    "write its messages in English, $circumstance",
+    ({ settings }) =>
+      Effect.gen(function*() {
+        const answer = runWith(settings(here), script("echo \"${LC_ALL:-${LC_MESSAGES:-$LANG}} $LANGUAGE\""))
+        expect((yield* inherited({ cwd: here, env: contrary }, answer)).text).toMatch(
+          /^(?:(?:C|POSIX|) .*|(?:C\.(?:UTF-8|utf8)|en\S*) (?:en\S*)?)\n$/
+        )
+      }),
+    { fails: true }
+  )
 })

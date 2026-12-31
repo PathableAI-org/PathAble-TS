@@ -103,15 +103,15 @@ const inherited = <A, E, R>(
       })
   )
 
-/** Calls `run` with settings that `withSettings` gives to that call alone. */
-const runOverriding = (settings: Settings, args: readonly string[]) =>
+/** Calls `run` with settings that `withSettings` gives to that call alone, over those of the service. */
+const runOverriding = (settings: Settings, args: readonly string[], base?: Settings) =>
   // The layer is built outside the override, as in a program that builds it once.
-  call(args).pipe(withSettings(settings), Effect.provide(layer()))
+  call(args).pipe(withSettings(settings), Effect.provide(layer(base)))
 
 /** The two ways to give a setting. */
 const ways = [
   { way: "Git.layer", using: (settings: Settings, args: readonly string[]) => runWith(settings, args) },
-  { way: "withSettings", using: runOverriding }
+  { way: "withSettings", using: (settings: Settings, args: readonly string[]) => runOverriding(settings, args) }
 ]
 
 export { createRepository, folder, here, inherited, outside, run, runOverriding, runWith, script, there, ways }
