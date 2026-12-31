@@ -65,6 +65,16 @@ describe("currentSettings", () => {
       expect(yield* currentSettings({})).toStrictEqual(defaults)
     }))
 
+  // The names in the test below are arbitrary, so its settings seldom share one.
+  it.effect.fails("gives a variable that several settings define from the innermost, which may remove it", () =>
+    Effect.gen(function*() {
+      const { env } = yield* currentSettings({ env: { A: "base", B: "base", C: "base", D: "base" } }).pipe(
+        withSettings({ env: { A: "inner", B: undefined } }),
+        withSettings({ env: { A: "outer", B: "outer", C: "outer", D: undefined } })
+      )
+      expect(env).toStrictEqual({ A: "inner", B: undefined, C: "outer", D: undefined })
+    }))
+
   // A field that is `undefined` is defined, and goes back to its default. An `env` that is `undefined` changes nothing.
   it.effect.prop(
     "gives each field, and each variable, from the innermost settings that define it, at any depth",
