@@ -1,9 +1,9 @@
 import { Cause, Console, Effect, Runtime, Schema } from "effect"
 import { CliOutput } from "effect/cli"
-import { NoCommand, NotImplemented } from "./failures.js"
+import { AnswerNotWritten, NoCommand } from "./failures.js"
 
 const isNoCommand = Schema.is(NoCommand)
-const isNotImplemented = Schema.is(NotImplemented)
+const isAnswerNotWritten = Schema.is(AnswerNotWritten)
 
 // Some messages hold line breaks, and each part of a failure is one line.
 const oneLine = (text: string) => text.replaceAll(/\s*[\r\n]\s*/g, " ")
@@ -20,7 +20,7 @@ export const reportFailure = (cause: Cause.Cause<unknown>) => {
   const error = Cause.squash(cause)
   if (!Runtime.getErrorReported(error)) return Effect.void
   if (isNoCommand(error)) return writeFailure(error.message, "run pathable-git --help")
-  return writeFailure(isNotImplemented(error) ? error.message : String(error))
+  return writeFailure(isAnswerNotWritten(error) ? error.message : String(error))
 }
 
 /**
