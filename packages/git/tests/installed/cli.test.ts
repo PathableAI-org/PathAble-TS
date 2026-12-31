@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs"
+import { join } from "node:path"
 import { afterAll, beforeAll, describe, expect, test, vi } from "vitest"
 import { makeMachine, type Result, type Runtime } from "./machine.js"
 
@@ -118,6 +120,28 @@ describe.for(["node", "bun", "deno"] as const)("on %s", (runtime) => {
       { stdout: expect.stringContaining("7.3.1") as string },
       { stdout: expect.stringContaining("7.2.0") as string }
     ])
+  })
+
+  /** The command failed, and standard error gives the system's reason. */
+  const notWritten = (reason: RegExp) => ({
+    status: expect.toSatisfy((status) => typeof status === "number" && status > 0) as number,
+    stderr: expect.stringMatching(reason) as string
+  })
+
+  test.concurrent("GIT-CLI-001.6, GIT-CLI-001.7: it fails and says why when the disk is full", async () => {
+    expect(await ask(applications.pnpm, "version > /dev/full")).toMatchObject(notWritten(/no space left/i))
+  })
+
+  test.concurrent("GIT-CLI-001.6, GIT-CLI-001.7: it fails and says why when only part of the answer fits", async () => {
+    const file = `cut-off-${runtime}`
+    // The limit is far smaller than the completion script. Ignoring the signal turns it into a failed write.
+    const result = await machine.run(
+      applications.pnpm,
+      runtime,
+      `trap '' XFSZ; ulimit -f 1; ${direct["pnpm exec"].start(`${commands[runtime]} --completions bash`)} > ${file}`
+    )
+    expect(readFileSync(join(applications.pnpm, file), "utf8")).not.toBe("")
+    expect(result).toMatchObject(notWritten(/too large/i))
   })
 
   // Effect's command line has a `--wizard` option of its own, which the executable must not offer: cancelled, it succeeds.

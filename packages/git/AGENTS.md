@@ -46,6 +46,8 @@ Each requirement answers the ones that apply to it, as [Edge cases](../../.agent
   bundled code is built for the platform packages' own version: when they move, raise the lowest `effect` in the peer
   range to the same version.
 - Send nothing about a failure to standard output. `src/internal/cli/` changes the places where Effect does.
+- A command gives its answer with `Console.log`, and `main` writes it to standard output. A command never writes there
+  itself.
 - `src/internal/cli/` holds the `effect/cli` wiring, and a command's handler only translates its arguments. `src/cli.ts`
   stays thin: it passes the runtime and the version to `main`.
 
