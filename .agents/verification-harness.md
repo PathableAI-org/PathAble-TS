@@ -19,5 +19,5 @@ What counts as evidence for a claim here, and how to observe it.
 
 ## Claims of a requirement and claims of a task
 
-A package keeps requirements and no spec, so a requirement's acceptance criteria are the accepted claims that the shared
-skills speak of. A numbered claim of a task is not one, unless it quotes a criterion with its ID.
+No package keeps a spec, so a requirement's acceptance criteria are the accepted claims that the shared skills
+speak of. A numbered claim of a task is not one, unless it quotes a criterion with its ID.

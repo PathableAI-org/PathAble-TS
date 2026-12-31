@@ -2,5 +2,4 @@
 "@pathableai/git": minor
 ---
 
-Adds the `version` command to `pathable-git`, which for now fails as not implemented. Use `--version` to print the
-installed version.
+Adds the `version` command to `pathable-git`, which prints the installed version and the runtime, as `--version` does.

@@ -46,6 +46,8 @@ Each requirement answers the ones that apply to it, as [Edge cases](../../.agent
   bundled code is built for the platform packages' own version: when they move, raise the lowest `effect` in the peer
   range to the same version.
 - Send nothing about a failure to standard output. `src/internal/cli/` changes the places where Effect does.
+- A command gives its answer with `Console.log`, and `main` writes it to standard output. A command never writes there
+  itself.
 - `src/internal/cli/` holds the `effect/cli` wiring, and a command's handler only translates its arguments. `src/cli.ts`
   stays thin: it passes the runtime and the version to `main`.
 - `src/internal/` is for the code of the executable only. The `Git` service, its settings and everything else that a program
@@ -69,6 +71,12 @@ These add to [Tests](../../.agents/planning.md#tests) in the planning file.
 - The tests of the settings, in `src/settings.ts`, need neither a repository nor `git`, because they show only how settings
   are combined. That a command or a method uses them is for its own tests to show. Until the package exports the
   settings, their tests import that file.
+- What a repository command answers is tested in `tests/e2e/`, by the scenarios of one `.feature` file for each command.
+  Each scenario creates its own repository and starts the built executable as its own process. `steps.ts` defines every
+  step once. Combine the steps there before you add one, and keep each `Given` to one action, so that the scenario shows
+  the whole state. As the package gains functions that can create a repository or check its state, use them in the steps
+  in place of `git`. Never use the function under test to create or check the repository
+  of its own test, because one fault could then be wrong in both places and pass.
 - Generate the repository, and work out the expected answer from what was generated, never by asking `git`. Where Git's
   own algorithm decides the answer, such as for renames, added lines and merges, build cases that have only one right
   answer.
