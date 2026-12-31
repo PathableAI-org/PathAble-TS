@@ -35,3 +35,9 @@ when you believe one is wrong, stop and ask.
 Run `pnpm check:task`. It builds every package, because lint and type checks read the built declarations of a package
 that another uses, and then runs every check that CI runs, except the tests on Node.js 24. Never bypass the pre-commit
 hook. A change to what a package ships also needs a changeset.
+
+A change that adds or updates a package's tests, in `packages/<name>/tests/`, is reviewed by both
+`requirements:test-reviewer` and `requirements:claim-breaker` before its pull request is ready for review or merge, a
+pull request with only tests included. The orchestrate loop starts them from its profile. Outside the loop, start them
+yourself, as the `running-reviewers.md` reference of the `requirements:reviewer-request` skill says, and put what they
+found in the pull request.
