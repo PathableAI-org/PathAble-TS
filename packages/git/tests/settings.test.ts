@@ -1,13 +1,12 @@
 import { describe, expect, it } from "@effect/vitest"
-import { Deferred, Effect, Schema } from "effect"
+import { Arbitrary, Deferred, Effect, Schema } from "effect"
 import { currentSettings, type Settings, SettingsOverrides, withSettings } from "../src/settings.js"
 
 // Every Git call will take its settings from here, so a mistake would run Git in the wrong folder or the wrong program.
 
 const variables = ["A", "B", "C"] as const
 
-/** Any settings. Each field and variable may be left out, or be `undefined`, which are not the same. */
-const AnySettings = Schema.Struct({
+const SettingsSchema = Schema.Struct({
   folder: Schema.optional(Schema.String),
   command: Schema.optional(Schema.NonEmptyArray(Schema.String)),
   timeout: Schema.optional(Schema.Int),
@@ -19,7 +18,16 @@ const AnySettings = Schema.Struct({
   }))
 })
 
-/** Takes each name from the last object that has it, also when its value there is `undefined`. */
+/** Any settings. Each field and variable may be left out, or be `undefined`, which are not the same. */
+const anySettings = Arbitrary.schema(SettingsSchema).pipe(
+  // Some generated objects have no prototype, and `toStrictEqual` would refuse an `env` that is passed on as it is.
+  Arbitrary.map((settings) => structuredClone(settings))
+)
+
+/**
+ * Takes each name from the last object that has it, also when its value there is `undefined`. That value has to stay: if
+ * it were dropped, the base settings would show through, or Git would inherit the variable from the process.
+ */
 const select = (objects: readonly object[], names: readonly string[]) =>
   Object.fromEntries(names.flatMap((name) => {
     const last = [...objects].reverse().find((object) => Object.hasOwn(object, name))
@@ -70,7 +78,7 @@ describe("withSettings", () => {
 
   it.effect.prop(
     "takes each field and variable from the innermost override that has it, at any depth",
-    { overrides: Schema.Array(AnySettings) },
+    { overrides: Arbitrary.array(anySettings) },
     ({ overrides }) =>
       Effect.gen(function*() {
         const expected = expectedAtEveryDepth(overrides, combined)
@@ -125,7 +133,7 @@ describe("currentSettings", () => {
 
   it.effect.prop(
     "takes each field and variable from the innermost override that has it, then the base settings, then the defaults",
-    { base: AnySettings, overrides: Schema.Array(AnySettings) },
+    { base: anySettings, overrides: Arbitrary.array(anySettings) },
     ({ base, overrides }) =>
       Effect.gen(function*() {
         const expected = expectedAtEveryDepth(overrides, (outer) => {

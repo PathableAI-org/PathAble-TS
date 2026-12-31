@@ -66,6 +66,10 @@ These add to [Tests](../../.agents/planning.md#tests) in the planning file.
 
 - Test each criterion through the exports, or for the executable also in memory through its `main`, against a real
   temporary repository and the `git` on `PATH`. Never test a parser against output typed in by hand.
+- The requirements are written for the executable, and the API is built to meet them. What only a calling program can see,
+  such as how settings are overridden, is stated by the API's tests, not by a requirement as the package rules say. Those
+  tests cite no requirement and say the rule in words. To change what one of them asserts is to change what the package
+  promises.
 - The tests of the settings, in `src/settings.ts`, need neither a repository nor `git`, because they show only how settings
   are combined. That a command or a method uses them is for its own tests to show. Until the package exports the
   settings, their tests import that file.
