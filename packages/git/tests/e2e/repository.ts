@@ -115,12 +115,12 @@ const changes = (repository: Repository, ...args: readonly string[]) =>
       options,
       (_error, stdout, stderr) => {
         if (child.exitCode === 0) {
-          done({ answer: parse(stdout), status: 0 })
+          done({ answer: parse(stdout), succeeded: true })
           return
         }
         const failure = parse(stderr)
         const cause = typeof failure === "object" && failure !== null && "cause" in failure ? failure.cause : failure
-        done({ cause, status: child.exitCode, stdout })
+        done({ cause, stdout, succeeded: false })
       }
     )
   })
