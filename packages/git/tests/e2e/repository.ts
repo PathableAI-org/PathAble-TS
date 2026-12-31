@@ -25,8 +25,8 @@ const identity = {
 
 /** A real repository in a temporary folder. Every step throws when it fails. */
 interface Repository {
-  /** Writes files, commits everything in the folder and returns the commit's ID. */
-  readonly commit: (contents: Readonly<Record<string, string>>) => string
+  /** Writes files and commits everything in the folder. */
+  readonly commit: (contents: Readonly<Record<string, string>>) => void
   /** Runs `git` in the repository and returns its output. */
   readonly git: (...args: readonly string[]) => string
   readonly path: string
@@ -53,7 +53,6 @@ const open = (path: string): Repository => {
     write(contents)
     git("add", "--all")
     git("commit", "--quiet", "--message", "A commit")
-    return git("rev-parse", "HEAD")
   }
   return { commit, git, path, write }
 }
@@ -103,9 +102,13 @@ const parse = (text: string): unknown => {
   }
 }
 
+/** The cause that a failure names, or all of a failure that names none. */
+const causeIn = (failure: unknown): unknown =>
+  typeof failure === "object" && failure !== null && "cause" in failure ? failure.cause : failure
+
 /**
  * Asks the built executable, in a process of its own, which paths changed, and returns its answer or the cause of its
- * failure. It never throws, so that a test marked `fails` reaches its assertion.
+ * failure. It never throws, so that a scenario tagged `@fails` reaches its comparison.
  */
 const changes = (repository: Repository, ...args: readonly string[]) =>
   new Promise<object>((done) => {
@@ -119,9 +122,7 @@ const changes = (repository: Repository, ...args: readonly string[]) =>
           done({ answer: parse(stdout), succeeded: true })
           return
         }
-        const failure = parse(stderr)
-        const cause = typeof failure === "object" && failure !== null && "cause" in failure ? failure.cause : failure
-        done({ cause, stdout, succeeded: false })
+        done({ cause: causeIn(parse(stderr)), stdout, succeeded: false })
       }
     )
   })

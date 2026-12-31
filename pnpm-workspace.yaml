@@ -5,6 +5,7 @@ disallowWorkspaceCycles: true
 
 # The versions every package develops and tests against. A package's own peer range says what it supports.
 catalog:
+  quickpickle: 1.12.0
   vitest: 5.1.2
 catalogs:
   effect:

@@ -66,9 +66,11 @@ These add to [Tests](../../.agents/planning.md#tests) in the planning file.
 
 - Test each criterion through the exports, or for the executable also in memory through its `main`, against a real
   temporary repository and the `git` on `PATH`. Never test a parser against output typed in by hand.
-- What a repository command answers is tested in `tests/e2e/`: each test starts the built executable as its own process,
-  in a repository that `tests/e2e/repository.ts` creates. As the package gains functions that can create a repository or
-  check its state, use them there in place of `git`. Never use the function under test to create or check the repository
+- What a repository command answers is tested in `tests/e2e/`, by the scenarios of one `.feature` file for each command.
+  Each scenario creates its own repository and starts the built executable as its own process. `steps.ts` defines every
+  step once. Combine the steps there before you add one, and keep each `Given` to one action, so that the scenario shows
+  the whole state. As the package gains functions that can create a repository or check its state, use them in the steps
+  in place of `git`. Never use the function under test to create or check the repository
   of its own test, because one fault could then be wrong in both places and pass.
 - Generate the repository, and work out the expected answer from what was generated, never by asking `git`. Where Git's
   own algorithm decides the answer, such as for renames, added lines and merges, build cases that have only one right

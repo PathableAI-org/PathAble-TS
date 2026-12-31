@@ -72,10 +72,14 @@ The `requirements` plugin's `claim-coverage` and `claims-in-vitest` skills hold 
 This section holds what is specific to this repository.
 
 - **Where tests live:** `packages/<name>/tests/`, in Vitest. Tests that install the packed package and run it from
-  outside go in `packages/<name>/tests/installed/`.
+  outside go in `packages/<name>/tests/installed/`. A package may also keep Gherkin scenarios, which Vitest runs through
+  `quickpickle` as a project of its own in `vitest.config.ts`.
 - **Citation:** the criterion's ID starts the test's title, such as `GIT-LIST-001.2: <the rule in words>`. It goes in a
-  `describe` title only when every test inside would fail for that criterion.
-- **Pending:** a test that waits for its code is marked with Vitest's `.fails`. A criterion whose code is not built and
+  `describe` title only when every test inside would fail for that criterion. A scenario has the ID in a tag, such as
+  `@GIT-LIST-001.2`, and `pnpm test -t GIT-LIST-001.2` finds both.
+- **Pending:** a test that waits for its code is marked with Vitest's `.fails`, and a scenario with the tag `@fails`. The
+  tag also accepts a step that breaks or does not exist, so the package's steps fail the run when a scenario never
+  compares its outcome. A criterion whose code is not built and
   that has no test yet has a row under `## Pending` in `packages/<name>/tests/claims.md`.
 - **Accepted gaps:** a row under `## Accepted gaps` in the same file. Only a person accepts one.
 - **Generated inputs:** a criterion about a set of inputs gets a property test, with `it.prop` or `it.effect.prop` from
