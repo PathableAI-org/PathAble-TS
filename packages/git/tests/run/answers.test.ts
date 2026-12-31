@@ -1,46 +1,56 @@
 import { describe, expect, it } from "@effect/vitest"
-import { Arbitrary, Effect, Schema } from "effect"
+import { Effect, Schema } from "effect"
 import type { GitFailed } from "../../src/errors.js"
 import { here, run, runWith, script } from "./setup.js"
 
-/** Text made of what a shell or Git could read as more than plain text, so that a changed argument shows. */
-const anyArgument = Arbitrary.map(
-  Arbitrary.array(
-    Arbitrary.schema(
-      Schema.Literals(["", "a", " ", "\n", "'", "\"", "\\", "$HOME", "`", "*", ";", "&", "|", "\t", "-", "é"])
-    )
-  ),
-  (parts) => parts.join("")
-)
-const anyBytes = Arbitrary.map(
-  Arbitrary.array(Arbitrary.schema(Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 255 })))),
-  (bytes) => Uint8Array.from(bytes)
-)
-const anyExitCode = Arbitrary.schema(Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 255 })))
+const ExitCode = Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 255 }))
 
 /** More than a pipe holds, so that whoever writes it has to wait for a reader. */
 const large = 1024 * 1024
 
 describe("git.run gives Git its arguments", () => {
+  /** Has Git start a program that writes its arguments, and expects those that were given. */
+  const expectUnchanged = (args: readonly string[]) =>
+    Effect.gen(function*() {
+      const command = ["git", "-c", "alias.print=!printf '%s\\0' first"] as const
+      const { text } = yield* runWith({ command }, ["print", ...args])
+      expect(text.split("\0")).toStrictEqual(["first", ...args, ""])
+    })
+
+  // An argument cannot hold a NUL character or half of a surrogate pair.
   it.effect.prop(
-    "unchanged and in order, after those of the command setting, and through no shell",
-    { args: Arbitrary.array(anyArgument) },
-    ({ args }) =>
-      Effect.gen(function*() {
-        const quoted = args.map((arg) => ` '${arg.replaceAll("'", "'\\''")}'`).join("")
-        const command = ["git", "-c", "alias.quote=rev-parse --sq-quote"] as const
-        const { text } = yield* runWith({ command }, ["quote", "--", ...args])
-        expect(text).toBe(` '--'${quoted}\n`)
-      }),
+    "unchanged and in order, after those of the command setting",
+    [Schema.Array(Schema.String.check(Schema.isPattern(/^[^\0\p{Surrogate}]*$/u)))],
+    ([args]) => expectUnchanged(args),
     { fails: true }
   )
+
+  it.effect.fails("through no shell", () =>
+    expectUnchanged([
+      "",
+      " ",
+      "a\nb\n",
+      "'",
+      "\"",
+      "\\",
+      "$HOME",
+      "$(id)",
+      "`id`",
+      "*",
+      "~",
+      "a;b",
+      "a&b",
+      "a|b",
+      "#",
+      "-"
+    ]))
 })
 
 describe("git.run gives Git its input", () => {
   it.effect.prop(
     "byte for byte, and then closes it",
-    { stdin: anyBytes },
-    ({ stdin }) =>
+    [Schema.Uint8Array],
+    ([stdin]) =>
       Effect.gen(function*() {
         const { stdout } = yield* run(script("cat"), { stdin })
         expect([...stdout]).toStrictEqual([...stdin])
@@ -50,8 +60,8 @@ describe("git.run gives Git its input", () => {
 
   it.effect.prop(
     "as UTF-8 when it is text",
-    { stdin: Schema.String },
-    ({ stdin }) =>
+    [Schema.String],
+    ([stdin]) =>
       Effect.gen(function*() {
         const { stdout } = yield* run(script("cat"), { stdin })
         expect([...stdout]).toStrictEqual([...Buffer.from(stdin)])
@@ -119,7 +129,7 @@ describe("git.run and the exit code", () => {
 
   it.effect.prop(
     "succeeds with one that is accepted, and fails with GitFailed for any other",
-    { accepted: Arbitrary.array(anyExitCode), exitCode: anyExitCode, include: Schema.Boolean },
+    { accepted: Schema.Array(ExitCode), exitCode: ExitCode, include: Schema.Boolean },
     ({ accepted, exitCode, include }) =>
       Effect.gen(function*() {
         const exitCodes = include ? [...accepted, exitCode] : accepted.filter((code) => code !== exitCode)
@@ -149,8 +159,8 @@ describe("git.run and the exit code", () => {
 
   it.effect.prop(
     "accepts only 0 by default",
-    { exitCode: anyExitCode },
-    ({ exitCode }) =>
+    [ExitCode],
+    ([exitCode]) =>
       Effect.gen(function*() {
         const succeeded = yield* run(ending(exitCode)).pipe(
           Effect.as(true),

@@ -76,11 +76,14 @@ describe("git.run fails with GitNotStarted", () => {
       })
     }), { fails: true })
 
-  it.effect.fails("when the arguments are too long to start a program", () =>
+  it.effect.each([
+    { argument: "a".repeat(2 * 1024 * 1024), state: "is too long to start a program" },
+    { argument: "a\0b", state: "holds a NUL character" }
+  ])("when an argument $state", ({ argument }) =>
     Effect.gen(function*() {
-      const { reason } = yield* Effect.flip(run(["log", "--grep", "a".repeat(2 * 1024 * 1024)]))
+      const { reason } = yield* Effect.flip(run(["log", "--grep", argument]))
       expect(reason).toMatchObject({ _tag: "GitNotStarted", cause: expect.anything() as unknown, program: "git" })
-    }))
+    }), { fails: true })
 
   it.effect.fails("when git is not installed", () =>
     Effect.gen(function*() {
