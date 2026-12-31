@@ -29,7 +29,7 @@ Each requirement answers the ones that apply to it, as [Edge cases](../../.agent
   and no other Git implementation.
 - Pass arguments as a list, never through a shell. Refuse a revision that starts with `-`, and put paths after `--`.
 - When the caller names a folder, remove the inherited variables that tell Git where the repository, its files, its index
-  or its objects are. `git rev-parse --local-env-vars` lists them, together with variables that hold settings, which
+  or its objects are, or where its history is cut or changed. `git rev-parse --local-env-vars` lists them, together with variables that hold settings, which
   stay. When the caller names no folder, remove none.
 - Never prompt, and never take an optional lock for a read (`--no-optional-locks`).
 

@@ -171,26 +171,6 @@ describe("git.run and the time limit", () => {
     { fails: true }
   )
 
-  it.effect.fails("stops Git once the limit has passed", () =>
-    whileGitWaits(
-      "stopped",
-      (args) => runWith({ timeout: "30 seconds" }, args),
-      (fiber, pipe) =>
-        Effect.gen(function*() {
-          yield* TestClock.adjust("30 seconds")
-          yield* Effect.exit(Fiber.join(fiber))
-          // Writing fails only when Git, the one reader, is gone.
-          const write = Effect.try(() => writeSync(pipe, "\n"))
-          const error = yield* write.pipe(
-            Effect.repeat(Schedule.spaced("10 millis")),
-            Effect.timeout("3 seconds"),
-            Effect.flip,
-            TestClock.withLive
-          )
-          expect(error).toMatchObject({ cause: { code: "EPIPE" } })
-        })
-    ))
-
   it.effect.fails("waits as long as Git takes when there is no limit", () =>
     Effect.gen(function*() {
       const fiber = yield* whileGitWaits(
@@ -201,4 +181,53 @@ describe("git.run and the time limit", () => {
       // The pipe is closed now, so Git has read all of it.
       expect((yield* Fiber.join(fiber)).exitCode).toBe(0)
     }))
+})
+
+describe("git.run stops Git", () => {
+  const ends = [
+    { end: () => TestClock.adjust("30 seconds"), when: "once the limit has passed" },
+    {
+      end: (fiber: Fiber.Fiber<GitOutput, GitError>) => Effect.forkChild(Fiber.interrupt(fiber)),
+      when: "when the caller interrupts it"
+    }
+  ]
+  /** Writing to the pipe fails only when Git, its one reader, is gone. */
+  const expectNoReader = (pipe: number) =>
+    Effect.gen(function*() {
+      const error = yield* Effect.try(() => writeSync(pipe, "\n")).pipe(
+        Effect.repeat(Schedule.spaced("10 millis")),
+        Effect.timeout("3 seconds"),
+        Effect.flip,
+        TestClock.withLive
+      )
+      expect(error).toMatchObject({ cause: { code: "EPIPE" } })
+    })
+
+  it.effect.each(ends)("$when", ({ end, when }) =>
+    whileGitWaits(
+      `asked ${when}`,
+      (args) => runWith({ timeout: "30 seconds" }, args),
+      (fiber, pipe) =>
+        Effect.gen(function*() {
+          yield* end(fiber)
+          yield* Fiber.await(fiber)
+          yield* expectNoReader(pipe)
+        })
+    ), { fails: true })
+
+  it.effect.fails("by force 5 seconds after asking, when it does not stop", () =>
+    whileGitWaits(
+      "forced",
+      // The shell becomes Git, which goes on ignoring the request to stop.
+      (args) => runWith({ command: ["sh", "-c", "trap '' TERM; exec git \"$@\"", "sh"], timeout: "30 seconds" }, args),
+      (fiber, pipe) =>
+        Effect.gen(function*() {
+          yield* TestClock.adjust("30 seconds")
+          // Effect waits for a process on the real clock.
+          const [waited] = yield* Fiber.await(fiber).pipe(Effect.timed, TestClock.withLive)
+          expect(Duration.toSeconds(waited)).toBeGreaterThan(4)
+          expect(Duration.toSeconds(waited)).toBeLessThan(10)
+          yield* expectNoReader(pipe)
+        })
+    ), 20_000)
 })

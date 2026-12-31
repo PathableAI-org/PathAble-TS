@@ -30,8 +30,10 @@ export class Git extends Context.Service<Git, {
    * memory. Git takes no optional lock, does not prompt in the terminal and writes its messages in English. A person's
    * display settings stay in effect.
    *
-   * When the settings name a folder, inherited variables that tell Git where a repository is have no effect. Those in
-   * the settings always do.
+   * When the settings name a folder, inherited variables that tell Git where a repository or a part of it is have no
+   * effect. Those in the settings always do.
+   *
+   * When the time limit passes or the caller interrupts it, Git is asked to stop, and forced to 5 seconds later.
    *
    * Fails with any of the reasons `RepositoryNotFound`, `GitNotStarted`, `GitTimedOut` and `GitFailed`.
    */

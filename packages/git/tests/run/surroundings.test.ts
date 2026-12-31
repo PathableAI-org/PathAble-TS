@@ -1,8 +1,20 @@
-import { describe, expect, it } from "@effect/vitest"
+import { beforeAll, describe, expect, it } from "@effect/vitest"
 import { Effect } from "effect"
 import { readFileSync, utimesSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
-import { createRepository, folder, here, inherited, run, runOverriding, runWith, script, there, ways } from "./setup.js"
+import {
+  createRepository,
+  folder,
+  here,
+  inherited,
+  outside,
+  run,
+  runOverriding,
+  runWith,
+  script,
+  there,
+  ways
+} from "./setup.js"
 
 /** Variables that make Git take a setting from its environment. */
 const setting = { GIT_CONFIG_COUNT: "1", GIT_CONFIG_KEY_0: "example.key", GIT_CONFIG_VALUE_0: "from the environment" }
@@ -49,6 +61,7 @@ describe("git.run takes from the settings", () => {
 
 describe("git.run and the variables that tell Git where a repository is", () => {
   const git = join(there, ".git")
+  const shallow = join(outside, "shallow")
   const locations = [
     { args: ["rev-parse", "--git-dir"], here: ".git", there: git, value: git, variable: "GIT_DIR" },
     { args: ["rev-parse", "--git-common-dir"], here: ".git", there: git, value: git, variable: "GIT_COMMON_DIR" },
@@ -74,8 +87,27 @@ describe("git.run and the variables that tell Git where a repository is", () => 
       there: join(git, "objects"),
       value: join(git, "objects"),
       variable: "GIT_ALTERNATE_OBJECT_DIRECTORIES"
+    },
+    // These two files cut or change the history of one repository.
+    {
+      args: ["rev-parse", "--is-shallow-repository"],
+      here: "false",
+      there: "true",
+      value: shallow,
+      variable: "GIT_SHALLOW_FILE"
+    },
+    {
+      args: ["rev-parse", "--git-path", "info/grafts"],
+      here: ".git/info/grafts",
+      there: join(git, "info/grafts"),
+      value: join(git, "info/grafts"),
+      variable: "GIT_GRAFT_FILE"
     }
   ]
+
+  beforeAll(() => {
+    writeFileSync(shallow, `${"1".repeat(40)}\n`)
+  })
 
   it.effect.each(locations)(
     "ignores an inherited $variable when a folder is named",
