@@ -54,6 +54,15 @@ reviewers:
   - agent: requirements:requirements-reviewer
     kind: static
     paths: ["packages/*/requirements/**"]
+  # Every change to a package's tests gets both test reviewers: one judges by reading, the other by running broken code.
+  - agent: requirements:test-reviewer
+    kind: static
+    paths: ["packages/*/tests/**"]
+    extra-fields: [cheats, stated-claims]
+  - agent: requirements:claim-breaker
+    kind: observer
+    paths: ["packages/*/tests/**"]
+    extra-fields: [earlier-tests, stated-claims]
   - agent: pathable-engineering:comment-reviewer
     kind: static
     paths: ["**/*.ts", "**/*.js"]
