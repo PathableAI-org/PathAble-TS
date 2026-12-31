@@ -215,19 +215,19 @@ describe("git.run stops Git", () => {
         })
     ), { fails: true })
 
-  it.effect.fails("by force 5 seconds after asking, when it does not stop", () =>
+  it.effect.each(ends)("by force 5 seconds after asking, $when", ({ end, when }) =>
     whileGitWaits(
-      "forced",
+      `forced ${when}`,
       // The shell becomes Git, which goes on ignoring the request to stop.
       (args) => runWith({ command: ["sh", "-c", "trap '' TERM; exec git \"$@\"", "sh"], timeout: "30 seconds" }, args),
       (fiber, pipe) =>
         Effect.gen(function*() {
-          yield* TestClock.adjust("30 seconds")
+          yield* end(fiber)
           // Effect waits for a process on the real clock.
           const [waited] = yield* Fiber.await(fiber).pipe(Effect.timed, TestClock.withLive)
           expect(Duration.toSeconds(waited)).toBeGreaterThan(4)
           expect(Duration.toSeconds(waited)).toBeLessThan(10)
           yield* expectNoReader(pipe)
         })
-    ), 20_000)
+    ), { fails: true, timeout: 20_000 })
 })
