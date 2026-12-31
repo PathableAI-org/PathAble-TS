@@ -34,7 +34,10 @@ const select = (objects: readonly object[], names: readonly string[]) =>
     return last === undefined ? [] : [[name, Reflect.get(last, name)]]
   }))
 
-/** What settings make together, the outermost first. */
+/**
+ * What settings make together, the outermost first. A field that is `undefined` counts as set, so it goes back to its
+ * default, and a variable that is `undefined` is removed. An `env` that is itself `undefined` changes nothing.
+ */
 const combined = (settings: readonly Settings[]): Readonly<Record<string, unknown>> => ({
   ...select(settings, ["folder", "command", "timeout"]),
   env: select(settings.map(({ env = {} }) => env), variables)
