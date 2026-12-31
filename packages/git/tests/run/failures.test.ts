@@ -4,7 +4,7 @@ import { TestClock } from "effect/testing"
 import { execFileSync } from "node:child_process"
 import { closeSync, constants, openSync, writeFileSync, writeSync } from "node:fs"
 import { join } from "node:path"
-import { GitError, GitFailed, GitNotStarted, GitTimedOut, RepositoryNotFound } from "../../src/errors.js"
+import { GitError, type GitFailed, GitNotStarted, GitTimedOut, RepositoryNotFound } from "../../src/errors.js"
 import type { GitOutput } from "../../src/git.js"
 import { folder, here, inherited, outside, run, runWith, script, ways } from "./setup.js"
 
@@ -19,11 +19,13 @@ describe("GitError", () => {
 
 describe("git.run fails with RepositoryNotFound", () => {
   it.effect.each([
-    { folder: missing, state: "that does not exist" },
-    { folder: outside, state: "from which Git finds no repository" }
-  ])("for a folder $state", ({ folder: named }) =>
+    { args: ["status"], folder: missing, state: "that does not exist" },
+    { args: ["status"], folder: outside, state: "from which Git finds no repository" },
+    // Git reports this one with another exit code and in other words.
+    { args: ["diff"], folder: outside, state: "from which git diff finds no repository" }
+  ])("for a folder $state", ({ args, folder: named }) =>
     Effect.gen(function*() {
-      const error = yield* Effect.flip(runWith({ folder: named }, ["status"]))
+      const error = yield* Effect.flip(runWith({ folder: named }, args))
       expect(error).toStrictEqual(new GitError({ method: "run", reason: new RepositoryNotFound({ folder: named }) }))
     }), { fails: true })
 
@@ -31,6 +33,12 @@ describe("git.run fails with RepositoryNotFound", () => {
     Effect.gen(function*() {
       const { reason } = yield* Effect.flip(runWith(undefined, ["status"]))
       expect(reason).toMatchObject({ _tag: "RepositoryNotFound", folder: outside })
+    }))
+
+  it.effect.fails("but not when the caller accepts the exit code", () =>
+    Effect.gen(function*() {
+      const { exitCode } = yield* runWith({ folder: outside }, ["status"], { exitCodes: [128] })
+      expect(exitCode).toBe(128)
     }))
 
   it.effect.fails("but not for a command that needs no repository", () =>
@@ -69,16 +77,17 @@ describe("git.run fails with GitFailed", () => {
     Effect.gen(function*() {
       const args = ["rev-parse", "--verify", "no-such-branch"]
       const error = yield* Effect.flip(run(args))
-      const reason = new GitFailed({ args, exitCode: 128, stderr: "fatal: Needed a single revision\n" })
-      expect(error).toStrictEqual(new GitError({ method: "run", reason }))
+      const stderr = "fatal: Needed a single revision\n"
+      const reason = { _tag: "GitFailed", args, exitCode: 128, stderr } satisfies Partial<GitFailed>
+      expect(error).toMatchObject({ _tag: "GitError", method: "run", reason })
     }))
 
   it.effect.fails("without an exit code when something else ends Git", () =>
     Effect.gen(function*() {
       // The parent of the script is Git itself.
-      const args = script("kill -9 $PPID")
+      const args = script("echo message >&2; kill -9 $PPID")
       const { reason } = yield* Effect.flip(run(args))
-      expect(reason).toMatchObject({ _tag: "GitFailed", args })
+      expect(reason).toMatchObject({ _tag: "GitFailed", args, stderr: "message\n" })
       expect(Reflect.get(reason, "exitCode")).toBeUndefined()
     }))
 })

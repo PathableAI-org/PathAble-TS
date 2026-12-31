@@ -10,14 +10,18 @@ import { type Settings, withSettings } from "../../src/settings.js"
 
 /** Outside this checkout, so that no command in a test can reach the repository that holds this package. */
 const root = realpathSync(mkdtempSync(join(tmpdir(), "run-")))
+/** Creates an empty folder in the temporary one. */
 const folder = (name: string) => {
   const path = join(root, name)
   mkdirSync(path)
   return path
 }
 const home = folder("home")
+/** A folder without a repository, which is the current folder during the tests. */
 const outside = folder("outside")
+/** The repository that the questions are about. */
 const here = folder("here")
+/** Another repository, for what must not be asked by mistake. */
 const there = folder("there")
 
 /** Runs Git without the package. */
@@ -42,6 +46,8 @@ beforeAll(() => {
   for (const name of Object.keys(process.env).filter((variable) => variable.startsWith("GIT_"))) {
     vi.stubEnv(name, undefined)
   }
+  // Git asks this program for a password before it asks in the terminal.
+  vi.stubEnv("SSH_ASKPASS", undefined)
   vi.stubEnv("HOME", home)
   vi.stubEnv("XDG_CONFIG_HOME", undefined)
   vi.stubEnv("GIT_CONFIG_NOSYSTEM", "1")
@@ -56,13 +62,19 @@ afterAll(() => {
   rmSync(root, { force: true, maxRetries: 5, recursive: true })
 })
 
-/** Calls `run` on a service with the given settings. */
-const runWith = (settings: Settings | undefined, args: readonly string[], options?: RunOptions) =>
+const call = (args: readonly string[], options?: RunOptions) =>
   Effect.gen(function*() {
     const { run } = yield* Git
     return yield* run(args, options)
-  }).pipe(Effect.provide(Git.layer(settings).pipe(Layer.provide(NodeServices.layer))))
+  })
 
+const layer = (settings?: Settings) => Git.layer(settings).pipe(Layer.provide(NodeServices.layer))
+
+/** Calls `run` on a service with the given settings. */
+const runWith = (settings: Settings | undefined, args: readonly string[], options?: RunOptions) =>
+  call(args, options).pipe(Effect.provide(layer(settings)))
+
+/** Calls `run` in the repository `here`. */
 const run = (args: readonly string[], options?: RunOptions) => runWith({ folder: here }, args, options)
 
 /** Arguments that make the real Git run a script, whose output and exit code Git passes on as its own. */
@@ -91,13 +103,15 @@ const inherited = <A, E, R>(
       })
   )
 
+/** Calls `run` with settings that `withSettings` gives to that call alone. */
+const runOverriding = (settings: Settings, args: readonly string[]) =>
+  // The layer is built outside the override, as in a program that builds it once.
+  call(args).pipe(withSettings(settings), Effect.provide(layer()))
+
 /** The two ways to give a setting. */
 const ways = [
   { way: "Git.layer", using: (settings: Settings, args: readonly string[]) => runWith(settings, args) },
-  {
-    way: "withSettings",
-    using: (settings: Settings, args: readonly string[]) => withSettings(runWith(undefined, args), settings)
-  }
+  { way: "withSettings", using: runOverriding }
 ]
 
-export { createRepository, folder, here, inherited, outside, run, runWith, script, there, ways }
+export { createRepository, folder, here, inherited, outside, run, runOverriding, runWith, script, there, ways }

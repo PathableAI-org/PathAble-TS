@@ -1,8 +1,20 @@
 import { describe, expect, it } from "@effect/vitest"
 import { Effect } from "effect"
-import { readFileSync, utimesSync } from "node:fs"
+import { readFileSync, utimesSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
-import { createRepository, folder, here, inherited, outside, run, runWith, script, there, ways } from "./setup.js"
+import {
+  createRepository,
+  folder,
+  here,
+  inherited,
+  outside,
+  run,
+  runOverriding,
+  runWith,
+  script,
+  there,
+  ways
+} from "./setup.js"
 
 /** Variables that make Git take a setting from its environment. */
 const setting = { GIT_CONFIG_COUNT: "1", GIT_CONFIG_KEY_0: "example.key", GIT_CONFIG_VALUE_0: "from the environment" }
@@ -37,12 +49,6 @@ describe("git.run takes from the settings", () => {
     Effect.gen(function*() {
       const answer = runWith({ env: { EXAMPLE: undefined } }, script("echo ${EXAMPLE-removed}"))
       expect((yield* inherited({ env: { EXAMPLE: "inherited" } }, answer)).text).toBe("removed\n")
-    }))
-
-  it.effect.fails("nothing when there are none, and starts git in the current folder", () =>
-    Effect.gen(function*() {
-      const answer = runWith(undefined, ["rev-parse", "--show-toplevel"])
-      expect((yield* inherited({ cwd: here }, answer)).text).toBe(`${here}\n`)
     }))
 })
 
@@ -87,6 +93,12 @@ describe("git.run and the variables that tell Git where a repository is", () => 
     { fails: true }
   )
 
+  it.effect.fails("ignores an inherited GIT_DIR when only withSettings names a folder", () =>
+    Effect.gen(function*() {
+      const answer = runOverriding({ folder: here }, ["rev-parse", "--git-dir"])
+      expect((yield* inherited({ env: { GIT_DIR: git } }, answer)).text).toBe(".git\n")
+    }))
+
   it.effect.each(locations)(
     "follows an inherited $variable when no folder is named",
     (location) =>
@@ -117,6 +129,14 @@ describe("git.run and the variables that tell Git where a repository is", () => 
 })
 
 describe("git.run makes Git", () => {
+  it.effect.fails("follow a person's own display settings", () =>
+    Effect.gen(function*() {
+      const HOME = folder("personal")
+      writeFileSync(join(HOME, ".gitconfig"), "[status]\n  short = true\n")
+      // In its short form, the status of a repository without changes is empty.
+      expect((yield* inherited({ env: { HOME } }, run(["status"]))).text).toBe("")
+    }))
+
   it.effect.fails("take no optional lock", () =>
     Effect.gen(function*() {
       const path = folder("optional-lock")
@@ -140,11 +160,12 @@ describe("git.run makes Git", () => {
       })
     }))
 
-  // The machine may not have Git's translations, so this looks at the language that Git is asked for.
+  // The machine may not have Git's translations, so this looks at the language that Git is asked for. Only a plain C or
+  // POSIX locale makes Git ignore LANGUAGE.
   it.effect.fails("write its messages in English", () =>
     Effect.gen(function*() {
       const env = { LANG: "fr_FR.UTF-8", LANGUAGE: "fr", LC_ALL: "fr_FR.UTF-8", LC_MESSAGES: "fr_FR.UTF-8" }
-      const answer = runWith({ folder: outside }, script("echo ${LC_ALL:-${LC_MESSAGES:-$LANG}}"))
-      expect((yield* inherited({ env }, answer)).text).toMatch(/^(?:C|POSIX|en)\b/)
+      const answer = runWith({ folder: outside }, script("echo \"${LC_ALL:-${LC_MESSAGES:-$LANG}} $LANGUAGE\""))
+      expect((yield* inherited({ env }, answer)).text).toMatch(/^(?:(?:C|POSIX) .*|(?:C\.UTF-8|en\S*) (?:en\S*)?)\n$/)
     }))
 })

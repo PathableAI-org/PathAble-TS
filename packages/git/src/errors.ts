@@ -11,7 +11,7 @@ export class GitNotStarted extends Schema.TaggedError<GitNotStarted>()("GitNotSt
   /** The program, without its arguments. */
   program: Schema.String,
   /** Why it did not start. */
-  cause: Schema.optional(Schema.Defect())
+  cause: Schema.Defect()
 }) {}
 
 /** The time limit passed, and Git was stopped. */

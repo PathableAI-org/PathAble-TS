@@ -1,12 +1,14 @@
 import { describe, expect, it } from "@effect/vitest"
 import { Arbitrary, Effect, Schema } from "effect"
-import { GitFailed } from "../../src/errors.js"
+import type { GitFailed } from "../../src/errors.js"
 import { here, run, runWith, script } from "./setup.js"
 
-/** Any text that a process can receive as an argument, which cannot hold a NUL. */
+/** Text made of what a shell or Git could read as more than plain text, so that a changed argument shows. */
 const anyArgument = Arbitrary.map(
   Arbitrary.array(
-    Arbitrary.schema(Schema.Literals(["", "a", " ", "\n", "'", "\"", "\\", "$HOME", "`", "*", "-", "é"]))
+    Arbitrary.schema(
+      Schema.Literals(["", "a", " ", "\n", "'", "\"", "\\", "$HOME", "`", "*", ";", "&", "|", "\t", "-", "é"])
+    )
   ),
   (parts) => parts.join("")
 )
@@ -95,10 +97,12 @@ describe("git.run returns", () => {
       expect([stdout.length, stderr.length]).toStrictEqual([large, large])
     }), { fails: true })
 
-  it.effect.fails("much output while it still gives Git much input", () =>
+  it.effect.fails("much output as the same text, while it still gives Git much input", () =>
     Effect.gen(function*() {
-      const { stdout } = yield* run(script("cat"), { stdin: new Uint8Array(large) })
-      expect(stdout.length).toBe(large)
+      // The first letter makes the pieces that Git writes end in the middle of a character.
+      const stdin = `a${"é".repeat(large)}`
+      const { text } = yield* run(script("cat"), { stdin })
+      expect(text === stdin).toBe(true)
     }))
 })
 
@@ -115,10 +119,11 @@ describe("git.run and the exit code", () => {
         // The failure holds the caller's own arguments, without those of the command setting.
         const command = ["git", "-c", "example.key=value"] as const
         const seen = yield* runWith({ command, folder: here }, args, { exitCodes }).pipe(
-          Effect.map((output) => output.exitCode),
+          Effect.map((output) => ({ accepted: output.exitCode })),
           Effect.catch((error) => Effect.succeed(error.reason))
         )
-        expect(seen).toStrictEqual(include ? exitCode : new GitFailed({ args, exitCode, stderr: "message\n" }))
+        const failed = { _tag: "GitFailed", args, exitCode, stderr: "message\n" } satisfies Partial<GitFailed>
+        expect(seen).toMatchObject(include ? { accepted: exitCode } : failed)
       }),
     { fails: true }
   )
