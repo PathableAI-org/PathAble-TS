@@ -13,7 +13,7 @@ const outer = {
 
 /** What each override makes of `outer`, whether that is an outer override or the base settings. */
 const overrides: readonly { name: string; override: Settings; expected: Settings }[] = [
-  { name: "folder", override: { folder: "/inner" }, expected: { ...outer, folder: "/inner" } },
+  { name: "folder", override: { folder: "inner" }, expected: { ...outer, folder: "inner" } },
   { name: "command, as a whole", override: { command: ["other"] }, expected: { ...outer, command: ["other"] } },
   { name: "timeout", override: { timeout: "5 minutes" }, expected: { ...outer, timeout: "5 minutes" } },
   {
@@ -21,11 +21,11 @@ const overrides: readonly { name: string; override: Settings; expected: Settings
     override: { env: { B: "3", C: "4" } },
     expected: { ...outer, env: { A: "1", B: "3", C: "4" } }
   },
-  // The variable stays in `env`, because without it Git would inherit the one of the process.
+  // The variables stay in `env`, because without them Git would inherit the ones of the process.
   {
-    name: "env, removing a variable",
-    override: { env: { A: undefined } },
-    expected: { ...outer, env: { A: undefined, B: "2" } }
+    name: "env, removing variables",
+    override: { env: { A: undefined, C: undefined } },
+    expected: { ...outer, env: { A: undefined, B: "2", C: undefined } }
   },
   { name: "nothing, when env is undefined", override: { env: undefined }, expected: outer }
 ]
@@ -56,51 +56,66 @@ describe("withSettings", () => {
   // An override that dropped these fields would let the base settings through.
   it.effect.fails("inside another override, keeps the fields that go back to their default", () =>
     Effect.gen(function*() {
-      const seen = yield* Overrides.pipe(withSettings(reset), withSettings(outer))
+      const seen = yield* withSettings(withSettings(Overrides, reset), outer)
       expect(seen).toStrictEqual({ ...outer, ...reset })
     }))
 
-  it.effect.fails("stops overriding after the effect it wraps", () =>
+  it.effect.each([
+    { outcome: "succeeds", wrapped: Effect.void },
+    { outcome: "fails", wrapped: Effect.fail("wrapped") }
+  ])("stops overriding after an effect that $outcome", ({ wrapped }) =>
     Effect.gen(function*() {
-      const inner = Overrides.pipe(withSettings({ folder: "/inner", env: { C: "4" } }))
-      const seen = yield* Effect.andThen(inner, Overrides).pipe(withSettings(outer))
-      expect(seen).toStrictEqual(outer)
-    }))
+      const inner = wrapped.pipe(withSettings({ folder: "/inner", env: { B: "2" } }), Effect.ignore)
+      const seen = yield* Effect.andThen(inner, Overrides).pipe(withSettings({ env: { A: "1" } }))
+      expect(seen).toStrictEqual({ env: { A: "1" } })
+    }), { fails: true })
 
   it.effect.fails("does not affect an effect that runs at the same time", () =>
     Effect.gen(function*() {
+      const base = { env: { A: "1" } }
       const secondStarted = yield* Deferred.make<undefined>()
       const firstRead = yield* Deferred.make<undefined>()
       const first = Effect.gen(function*() {
         yield* Deferred.await(secondStarted)
-        const { folder } = yield* Overrides
+        const { env } = yield* currentSettings(base)
         yield* Deferred.succeed(firstRead, undefined)
-        return folder
+        return env
       })
       const second = Effect.gen(function*() {
         yield* Deferred.succeed(secondStarted, undefined)
         yield* Deferred.await(firstRead)
-        return (yield* Overrides).folder
+        return (yield* currentSettings(base)).env
       })
+      // Both effects share the base settings and the outer override, so a change made in place would show here.
       const seen = yield* Effect.all(
-        [first.pipe(withSettings({ folder: "/first" })), second.pipe(withSettings({ folder: "/second" }))],
+        [first.pipe(withSettings({ env: { C: "first" } })), second.pipe(withSettings({ env: { D: "second" } }))],
         { concurrency: "unbounded" }
-      )
-      expect(seen).toEqual(["/first", "/second"])
+      ).pipe(withSettings({ env: { B: "2" } }))
+      expect(seen).toStrictEqual([{ A: "1", B: "2", C: "first" }, { A: "1", B: "2", D: "second" }])
     }))
 })
 
 describe("currentSettings", () => {
   const defaults = { folder: undefined, command: ["git"], timeout: undefined, env: {} }
 
-  it.effect.fails("gives the defaults when nothing is set", () =>
+  it.effect.each([
+    { base: {}, state: "left out" },
+    { base: { ...reset, env: undefined }, state: "undefined" }
+  ])("gives the defaults of base settings that are $state", ({ base }) =>
     Effect.gen(function*() {
-      expect(yield* currentSettings({})).toStrictEqual(defaults)
-    }))
+      expect(yield* currentSettings(base)).toStrictEqual(defaults)
+    }), { fails: true })
 
   it.effect.fails("gives the base settings when nothing overrides them", () =>
     Effect.gen(function*() {
       expect(yield* currentSettings(outer)).toStrictEqual(outer)
+    }))
+
+  it.effect.fails("leaves the base settings as they were", () =>
+    Effect.gen(function*() {
+      const base = { env: { A: "1" } }
+      yield* currentSettings(base).pipe(withSettings({ folder: "/inner", env: { B: "2" } }))
+      expect(base).toStrictEqual({ env: { A: "1" } })
     }))
 
   it.effect.fails("puts an override over the defaults when there are no base settings", () =>
