@@ -144,6 +144,20 @@ describe.for(["node", "bun", "deno"] as const)("on %s", (runtime) => {
     expect(result).toMatchObject(notWritten(/too large/i))
   })
 
+  test.concurrent("GIT-CLI-001.6, GIT-CLI-001.7: it fails and says why when the reader of its answer has stopped", async () => {
+    const command = direct["pnpm exec"].start(`${commands[runtime]} version`)
+    // The command waits for the line that the reader sends just after it closes its end of the pipe. The shell's own
+    // status is the reader's, so the command's goes to standard error, after its reason.
+    const pipe = `reader-${runtime}`
+    const result = await machine.run(
+      applications.pnpm,
+      runtime,
+      `mkfifo ${pipe}; { read -r _ < ${pipe}; ${command}; echo "status $?" >&2; } | { exec <&-; echo gone > ${pipe}; }`
+    )
+    expect(result.stderr).toMatch(/broken pipe|EPIPE/i)
+    expect(result.stderr).toMatch(/^status [1-9]\d*$/m)
+  })
+
   // Effect's command line has a `--wizard` option of its own, which the executable must not offer: cancelled, it succeeds.
   describe.for(["not-a-question", "--not-an-option", "--wizard"])("asked for %s", (request) => {
     test.concurrent("GIT-CLI-001.5, GIT-CLI-001.6: it fails, and an answered request does not", async () => {
