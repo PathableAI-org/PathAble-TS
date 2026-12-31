@@ -2,9 +2,17 @@ import { expect, it } from "@effect/vitest"
 import { Effect } from "effect"
 import { runCli, runCliUnwritable } from "./run-cli.js"
 
-it.effect("GIT-CLI-001.5: version succeeds", () =>
+/** The requests that the executable answers. */
+const answered = [
+  { request: "version", args: ["version"] },
+  { request: "--version", args: ["--version"] },
+  { request: "--help", args: ["--help"] },
+  { request: "--completions", args: ["--completions", "bash"] }
+]
+
+it.effect.each(answered)("GIT-CLI-001.5: $request succeeds", ({ args }) =>
   Effect.gen(function*() {
-    const { succeeded } = yield* runCli("version")
+    const { succeeded } = yield* runCli(...args)
     expect(succeeded).toBe(true)
   }))
 
@@ -28,12 +36,7 @@ it.effect.each([
     })
 )
 
-it.effect.each([
-  { request: "version", args: ["version"] },
-  { request: "--version", args: ["--version"] },
-  { request: "--help", args: ["--help"] },
-  { request: "--completions", args: ["--completions", "bash"] }
-])(
+it.effect.each(answered)(
   "GIT-CLI-001.6, GIT-CLI-001.7, GIT-CLI-001.8: $request whose answer cannot be written fails and says why on standard error only",
   ({ args }) =>
     Effect.gen(function*() {
