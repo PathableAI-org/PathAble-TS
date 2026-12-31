@@ -103,6 +103,11 @@ describe("currentSettings", () => {
       expect(yield* currentSettings(outer)).toStrictEqual(outer)
     }))
 
+  it.effect.fails("puts an override over the defaults when there are no base settings", () =>
+    Effect.gen(function*() {
+      expect(yield* currentSettings({}).pipe(withSettings(outer))).toStrictEqual(outer)
+    }))
+
   it.effect.each(overrides)(
     "puts an override over the base settings: $name",
     ({ expected, override }) =>
