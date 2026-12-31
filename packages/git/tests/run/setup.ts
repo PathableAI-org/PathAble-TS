@@ -1,0 +1,103 @@
+import * as NodeServices from "@effect/platform-node/NodeServices"
+import { afterAll, beforeAll, vi } from "@effect/vitest"
+import { Effect, Layer } from "effect"
+import { execFileSync } from "node:child_process"
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
+import { Git, type RunOptions } from "../../src/git.js"
+import { type Settings, withSettings } from "../../src/settings.js"
+
+/** Outside this checkout, so that no command in a test can reach the repository that holds this package. */
+const root = realpathSync(mkdtempSync(join(tmpdir(), "run-")))
+const folder = (name: string) => {
+  const path = join(root, name)
+  mkdirSync(path)
+  return path
+}
+const home = folder("home")
+const outside = folder("outside")
+const here = folder("here")
+const there = folder("there")
+
+/** Runs Git without the package. */
+const git = (path: string, ...args: readonly string[]) =>
+  execFileSync("git", ["-c", "user.name=Someone", "-c", "user.email=someone@example.com", ...args], {
+    cwd: path,
+    stdio: "pipe"
+  })
+
+/** Creates a repository with one commit. */
+const createRepository = (path: string) => {
+  git(path, "init", "--quiet", "--initial-branch=main")
+  writeFileSync(join(path, "file"), path)
+  git(path, "add", "--all")
+  git(path, "commit", "--quiet", "--message", "A commit")
+}
+
+const checkout = process.cwd()
+
+beforeAll(() => {
+  // The pre-commit hook of this checkout sets some, and they would point every test at it.
+  for (const name of Object.keys(process.env).filter((variable) => variable.startsWith("GIT_"))) {
+    vi.stubEnv(name, undefined)
+  }
+  vi.stubEnv("HOME", home)
+  vi.stubEnv("XDG_CONFIG_HOME", undefined)
+  vi.stubEnv("GIT_CONFIG_NOSYSTEM", "1")
+  process.chdir(outside)
+  createRepository(here)
+  createRepository(there)
+})
+
+afterAll(() => {
+  process.chdir(checkout)
+  vi.unstubAllEnvs()
+  rmSync(root, { force: true, maxRetries: 5, recursive: true })
+})
+
+/** Calls `run` on a service with the given settings. */
+const runWith = (settings: Settings | undefined, args: readonly string[], options?: RunOptions) =>
+  Effect.gen(function*() {
+    const { run } = yield* Git
+    return yield* run(args, options)
+  }).pipe(Effect.provide(Git.layer(settings).pipe(Layer.provide(NodeServices.layer))))
+
+const run = (args: readonly string[], options?: RunOptions) => runWith({ folder: here }, args, options)
+
+/** Arguments that make the real Git run a script, whose output and exit code Git passes on as its own. */
+const script = (text: string) => ["-c", `alias.script=!${text}`, "script"]
+
+/** Runs an effect while this process has other variables, or another current folder, for Git to inherit. */
+const inherited = <A, E, R>(
+  { cwd = outside, env = {} }: { readonly cwd?: string; readonly env?: Readonly<Record<string, string>> },
+  effect: Effect.Effect<A, E, R>
+) =>
+  Effect.acquireUseRelease(
+    Effect.sync(() => {
+      const before = Object.keys(env).map((name) => [name, process.env[name]] as const)
+      process.chdir(cwd)
+      Object.assign(process.env, env)
+      return before
+    }),
+    () => effect,
+    (before) =>
+      Effect.sync(() => {
+        process.chdir(outside)
+        for (const [name, value] of before) {
+          if (value === undefined) Reflect.deleteProperty(process.env, name)
+          else process.env[name] = value
+        }
+      })
+  )
+
+/** The two ways to give a setting. */
+const ways = [
+  { way: "Git.layer", using: (settings: Settings, args: readonly string[]) => runWith(settings, args) },
+  {
+    way: "withSettings",
+    using: (settings: Settings, args: readonly string[]) => withSettings(runWith(undefined, args), settings)
+  }
+]
+
+export { createRepository, folder, here, inherited, outside, run, runWith, script, there, ways }

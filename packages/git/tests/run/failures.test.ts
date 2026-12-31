@@ -1,0 +1,165 @@
+import { describe, expect, it } from "@effect/vitest"
+import { Duration, Effect, Fiber, Schedule } from "effect"
+import { TestClock } from "effect/testing"
+import { execFileSync } from "node:child_process"
+import { closeSync, constants, openSync, writeFileSync, writeSync } from "node:fs"
+import { join } from "node:path"
+import { GitError, GitFailed, GitNotStarted, GitTimedOut, RepositoryNotFound } from "../../src/errors.js"
+import type { GitOutput } from "../../src/git.js"
+import { folder, here, inherited, outside, run, runWith, script, ways } from "./setup.js"
+
+const missing = join(outside, "missing")
+
+describe("GitError", () => {
+  it("has its reason as its cause", () => {
+    const reason = new GitNotStarted({ cause: new Error("ENOENT"), program: "git" })
+    expect(new GitError({ method: "run", reason }).cause).toBe(reason)
+  })
+})
+
+describe("git.run fails with RepositoryNotFound", () => {
+  it.effect.each([
+    { folder: missing, state: "that does not exist" },
+    { folder: outside, state: "from which Git finds no repository" }
+  ])("for a folder $state", ({ folder: named }) =>
+    Effect.gen(function*() {
+      const error = yield* Effect.flip(runWith({ folder: named }, ["status"]))
+      expect(error).toStrictEqual(new GitError({ method: "run", reason: new RepositoryNotFound({ folder: named }) }))
+    }), { fails: true })
+
+  it.effect.fails("and gives the current folder when none is named", () =>
+    Effect.gen(function*() {
+      const { reason } = yield* Effect.flip(runWith(undefined, ["status"]))
+      expect(reason).toMatchObject({ _tag: "RepositoryNotFound", folder: outside })
+    }))
+
+  it.effect.fails("but not for a command that needs no repository", () =>
+    Effect.gen(function*() {
+      const { exitCode } = yield* runWith({ folder: outside }, ["--version"])
+      expect(exitCode).toBe(0)
+    }))
+})
+
+describe("git.run fails with GitNotStarted", () => {
+  const notExecutable = join(outside, "not-executable")
+
+  it.effect.each([
+    { program: "no-such-git", state: "is not on the search path" },
+    { program: notExecutable, state: "cannot be executed" }
+  ])("when the program $state", ({ program }) =>
+    Effect.gen(function*() {
+      writeFileSync(notExecutable, "", { mode: 0o600 })
+      const error = yield* Effect.flip(runWith({ command: [program, "argument"], folder: here }, ["status"]))
+      expect(error).toMatchObject({
+        _tag: "GitError",
+        method: "run",
+        reason: { _tag: "GitNotStarted", cause: expect.anything() as unknown, program }
+      })
+    }), { fails: true })
+
+  it.effect.fails("when git is not installed", () =>
+    Effect.gen(function*() {
+      const { reason } = yield* inherited({ env: { PATH: folder("empty") } }, Effect.flip(run(["status"])))
+      expect(reason).toMatchObject({ _tag: "GitNotStarted", program: "git" })
+    }))
+})
+
+describe("git.run fails with GitFailed", () => {
+  it.effect.fails("when Git gives another reason with the exit code of a missing repository", () =>
+    Effect.gen(function*() {
+      const args = ["rev-parse", "--verify", "no-such-branch"]
+      const error = yield* Effect.flip(run(args))
+      const reason = new GitFailed({ args, exitCode: 128, stderr: "fatal: Needed a single revision\n" })
+      expect(error).toStrictEqual(new GitError({ method: "run", reason }))
+    }))
+
+  it.effect.fails("without an exit code when something else ends Git", () =>
+    Effect.gen(function*() {
+      // The parent of the script is Git itself.
+      const args = script("kill -9 $PPID")
+      const { reason } = yield* Effect.flip(run(args))
+      expect(reason).toMatchObject({ _tag: "GitFailed", args })
+      expect(Reflect.get(reason, "exitCode")).toBeUndefined()
+    }))
+})
+
+/**
+ * Starts a `run` whose Git reads a pipe that stays empty, waits until Git has opened the pipe, and gives the effect the
+ * call and the end of the pipe to write to. That Git never ends by itself.
+ */
+const whileGitWaits = <A, E>(
+  name: string,
+  call: (args: readonly string[]) => Effect.Effect<GitOutput, GitError>,
+  use: (fiber: Fiber.Fiber<GitOutput, GitError>, pipe: number) => Effect.Effect<A, E>
+) =>
+  Effect.gen(function*() {
+    const path = join(folder(name), "pipe")
+    execFileSync("mkfifo", [path])
+    const fiber = yield* Effect.forkChild(call(["hash-object", "--no-filters", path]))
+    // Opening without waiting fails as long as nobody reads the pipe.
+    const opened = Effect.try(() => openSync(path, constants.O_WRONLY | constants.O_NONBLOCK)).pipe(
+      Effect.retry(Schedule.spaced("10 millis")),
+      TestClock.withLive
+    )
+    const ended = Effect.andThen(Fiber.join(fiber), Effect.die(new Error("Git ended without reading the pipe")))
+    return yield* Effect.acquireUseRelease(
+      Effect.raceFirst(opened, ended),
+      (pipe) => use(fiber, pipe),
+      (pipe) => Effect.sync(() => {
+        closeSync(pipe)
+      })
+    )
+  })
+
+describe("git.run and the time limit", () => {
+  it.effect.each(ways)(
+    "fails with GitTimedOut once the limit given to $way has passed",
+    ({ using, way }) =>
+      whileGitWaits(
+        `limit-${way}`,
+        (args) => using({ timeout: "30 seconds" }, args),
+        (fiber) =>
+          Effect.gen(function*() {
+            yield* TestClock.adjust("29 seconds")
+            expect(fiber.pollUnsafe()).toBeUndefined()
+            yield* TestClock.adjust("1 second")
+            const error = yield* Effect.flip(Fiber.join(fiber))
+            expect(error).toStrictEqual(
+              new GitError({ method: "run", reason: new GitTimedOut({ timeout: Duration.seconds(30) }) })
+            )
+          })
+      ),
+    { fails: true }
+  )
+
+  it.effect.fails("stops Git once the limit has passed", () =>
+    whileGitWaits(
+      "stopped",
+      (args) => runWith({ timeout: "30 seconds" }, args),
+      (fiber, pipe) =>
+        Effect.gen(function*() {
+          yield* TestClock.adjust("30 seconds")
+          yield* Effect.exit(Fiber.join(fiber))
+          // Writing fails only when Git, the one reader, is gone.
+          const write = Effect.try(() => writeSync(pipe, "\n"))
+          const error = yield* write.pipe(
+            Effect.repeat(Schedule.spaced("10 millis")),
+            Effect.timeout("3 seconds"),
+            Effect.flip,
+            TestClock.withLive
+          )
+          expect(error).toMatchObject({ cause: { code: "EPIPE" } })
+        })
+    ))
+
+  it.effect.fails("waits as long as Git takes when there is no limit", () =>
+    Effect.gen(function*() {
+      const fiber = yield* whileGitWaits(
+        "no-limit",
+        (args) => runWith(undefined, args),
+        (waiting) => Effect.as(TestClock.adjust("365 days"), waiting)
+      )
+      // The pipe is closed now, so Git has read all of it.
+      expect((yield* Fiber.join(fiber)).exitCode).toBe(0)
+    }))
+})
