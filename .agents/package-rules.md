@@ -40,11 +40,15 @@ These rules hold for everything under `packages/`.
 
 ## Requirements and specs
 
-- Every package keeps requirements, in `packages/<name>/requirements/`. They say what a program that calls the package, or
-  a person or script that runs its executable, can rely on, one requirement in each file.
+- Every package keeps requirements, in `packages/<name>/requirements/`, one requirement in each file.
   [Requirements](planning.md#requirements) in the planning file has the rules.
-- The accepted requirement comes before the code. Behaviour that a caller relies on is built only once a requirement on
-  `main` states it.
+- A package with an executable writes them for the people and scripts that run it. Any other package writes them for the
+  programs that call it.
+- The accepted requirement comes before the code. Behaviour that they rely on is built only once a requirement on `main`
+  states it.
+- A package with an executable designs its API to meet those requirements, and keeps none for the API. The API's own
+  tests state the rest of its contract, such as how a caller's settings combine. They say each rule in words and cite no
+  requirement. A change to what they assert is a change to the [public contract](#public-contract).
 - Requirements hold behaviour, in words. Export names, types, error tags and service keys belong to the code, its JSDoc
   and the package's `README.md`.
 - Root tooling keeps no requirements.
