@@ -75,7 +75,8 @@ describe("currentSettings", () => {
         const current = yield* currentSettings(base)
         for (const field of Struct.keys(SettingsSchema.fields)) {
           if (field === "env") {
-            // The last entry with a name wins, which is the innermost one.
+            // The last entry with a name wins, which is the innermost one. One that is `undefined` stays, because Git would
+            // otherwise inherit the variable from the process.
             const variables = Object.fromEntries(settings.flatMap(({ env = {} }) => Object.entries(env)))
             // Copied, because some generated objects have no prototype, which `toStrictEqual` would refuse.
             expect({ ...current.env }).toStrictEqual(variables)

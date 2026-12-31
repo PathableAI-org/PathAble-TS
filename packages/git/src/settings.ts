@@ -19,7 +19,7 @@ export interface Settings {
   readonly env?: Readonly<Record<string, string | undefined>> | undefined
 }
 
-/** The shape of {@link Settings}, to decode them from outside the program or to add them to another schema. */
+/** The shape of {@link Settings}. Its `timeout` is always a `Duration`, where `Settings` also takes one written as text. */
 export const SettingsSchema = Schema.Struct({
   folder: Schema.optional(Schema.String),
   command: Schema.optional(Schema.NonEmptyArray(Schema.String)),
