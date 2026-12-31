@@ -11,6 +11,8 @@ const example: Settings = {
   env: { A: "1" }
 }
 
+const defaults = { folder: undefined, command: ["git"], timeout: undefined, env: {} }
+
 describe("withSettings", () => {
   it.effect.fails("overrides settings for the effect it is piped to", () =>
     Effect.gen(function*() {
@@ -32,34 +34,38 @@ describe("withSettings", () => {
       expect(seen).toStrictEqual({ env: { A: "1" } })
     }), { fails: true })
 
-  it.effect.fails("does not affect an effect that runs at the same time", () =>
+  it.effect.fails("does not affect the base settings, or an effect that runs at the same time", () =>
     Effect.gen(function*() {
       const base = { env: { A: "1" } }
       const secondStarted = yield* Deferred.make<undefined>()
       const firstRead = yield* Deferred.make<undefined>()
       const first = Effect.gen(function*() {
         yield* Deferred.await(secondStarted)
-        const { env } = yield* currentSettings(base)
+        const current = yield* currentSettings(base)
         yield* Deferred.succeed(firstRead, undefined)
-        return env
+        return current
       })
       const second = Effect.gen(function*() {
         yield* Deferred.succeed(secondStarted, undefined)
         yield* Deferred.await(firstRead)
-        return (yield* currentSettings(base)).env
+        return yield* currentSettings(base)
       })
       // Both effects share the base settings and the outer override, so a change made in place would show here.
       const seen = yield* Effect.all(
-        [first.pipe(withSettings({ env: { C: "first" } })), second.pipe(withSettings({ env: { D: "second" } }))],
+        [
+          first.pipe(withSettings({ folder: "/first", env: { C: "first" } })),
+          second.pipe(withSettings({ env: { D: "second" } }))
+        ],
         { concurrency: "unbounded" }
       ).pipe(withSettings({ env: { B: "2" } }))
-      expect(seen).toStrictEqual([{ A: "1", B: "2", C: "first" }, { A: "1", B: "2", D: "second" }])
+      expect(seen).toStrictEqual([
+        { ...defaults, folder: "/first", env: { A: "1", B: "2", C: "first" } },
+        { ...defaults, env: { A: "1", B: "2", D: "second" } }
+      ])
     }))
 })
 
 describe("currentSettings", () => {
-  const defaults = { folder: undefined, command: ["git"], timeout: undefined, env: {} }
-
   it.effect.fails("gives the defaults when nothing is set", () =>
     Effect.gen(function*() {
       expect(yield* currentSettings({})).toStrictEqual(defaults)
