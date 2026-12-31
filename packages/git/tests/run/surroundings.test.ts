@@ -129,13 +129,21 @@ describe("git.run and the variables that tell Git where a repository is", () => 
 })
 
 describe("git.run makes Git", () => {
-  it.effect.fails("follow a person's own display settings", () =>
-    Effect.gen(function*() {
-      const HOME = folder("personal")
-      writeFileSync(join(HOME, ".gitconfig"), "[status]\n  short = true\n")
-      // In its short form, the status of a repository without changes is empty.
-      expect((yield* inherited({ env: { HOME } }, run(["status"]))).text).toBe("")
-    }))
+  it.effect.each([true, false])(
+    "follow a person's own display settings, each set to %s",
+    (value) =>
+      Effect.gen(function*() {
+        const names = ["color.ui", "core.quotePath", "diff.renames", "status.renames", "status.short"]
+        const HOME = folder(`personal-${String(value)}`)
+        writeFileSync(
+          join(HOME, ".gitconfig"),
+          names.map((name) => `[${name.replace(".", "] ")} = ${String(value)}\n`).join("")
+        )
+        const seen = yield* Effect.forEach(names, (name) => inherited({ env: { HOME } }, run(["config", name])))
+        expect(seen.map(({ text }) => text)).toStrictEqual(names.map(() => `${String(value)}\n`))
+      }),
+    { fails: true }
+  )
 
   it.effect.fails("take no optional lock", () =>
     Effect.gen(function*() {
@@ -160,12 +168,14 @@ describe("git.run makes Git", () => {
       })
     }))
 
-  // The machine may not have Git's translations, so this looks at the language that Git is asked for. Only a plain C or
-  // POSIX locale makes Git ignore LANGUAGE.
+  // The machine may not have Git's translations, so this looks at the language that Git is asked for. No locale, C and
+  // POSIX make Git ignore LANGUAGE everywhere, and C.UTF-8 only with some versions of the C library.
   it.effect.fails("write its messages in English", () =>
     Effect.gen(function*() {
       const env = { LANG: "fr_FR.UTF-8", LANGUAGE: "fr", LC_ALL: "fr_FR.UTF-8", LC_MESSAGES: "fr_FR.UTF-8" }
       const answer = runWith({ folder: outside }, script("echo \"${LC_ALL:-${LC_MESSAGES:-$LANG}} $LANGUAGE\""))
-      expect((yield* inherited({ env }, answer)).text).toMatch(/^(?:(?:C|POSIX) .*|(?:C\.UTF-8|en\S*) (?:en\S*)?)\n$/)
+      expect((yield* inherited({ env }, answer)).text).toMatch(
+        /^(?:(?:C|POSIX|) .*|(?:C\.(?:UTF-8|utf8)|en\S*) (?:en\S*)?)\n$/
+      )
     }))
 })

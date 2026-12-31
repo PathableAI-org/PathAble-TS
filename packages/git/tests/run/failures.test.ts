@@ -82,6 +82,14 @@ describe("git.run fails with GitFailed", () => {
       expect(error).toMatchObject({ _tag: "GitError", method: "run", reason })
     }))
 
+  it.effect.fails("when Git fails for another reason in a folder without a repository", () =>
+    Effect.gen(function*() {
+      // Git gives 1 for a setting that is not set.
+      const args = ["config", "example.key"]
+      const { reason } = yield* Effect.flip(runWith({ folder: outside }, args))
+      expect(reason).toMatchObject({ _tag: "GitFailed", args, exitCode: 1 })
+    }))
+
   it.effect.fails("without an exit code when something else ends Git", () =>
     Effect.gen(function*() {
       // The parent of the script is Git itself.
