@@ -28,9 +28,10 @@ Each requirement answers the ones that apply to it, as [Edge cases](../../.agent
 - Run the installed `git` as a process, through the `ChildProcessSpawner` that the caller provides. Add no native binding
   and no other Git implementation.
 - Pass arguments as a list, never through a shell. Refuse a revision that starts with `-`, and put paths after `--`.
-- When the caller names a folder, remove the inherited variables that tell Git where the repository, its files, its index
-  or its objects are. `git rev-parse --local-env-vars` lists them, together with variables that hold settings, which
-  stay. When the caller names no folder, remove none.
+- When the caller names a folder, remove the inherited variables that tell Git where the repository or a part of it is:
+  `GIT_DIR`, `GIT_COMMON_DIR`, `GIT_WORK_TREE`, `GIT_INDEX_FILE`, `GIT_OBJECT_DIRECTORY`,
+  `GIT_ALTERNATE_OBJECT_DIRECTORIES`, `GIT_SHALLOW_FILE` and `GIT_GRAFT_FILE`. Leave every other variable. When the
+  caller names no folder, remove none.
 - Never prompt, and never take an optional lock for a read (`--no-optional-locks`).
 
 ## The executable
