@@ -3,12 +3,13 @@ Feature: The changes command compares two commits, or a commit with the current 
 
   Rule: On a branch that split from main
 
-    The current branch, topic, split from main and changed a.txt, and main has since added c.txt. The commit where they
-    split has a parent, which a clone can lack.
+    The current branch, topic, split from main and changed a.txt, and main has since added c.txt. Two older commits come
+    before the one where they split, so that a clone can lack both or only the first.
 
     Background:
       Given a new repository
-      And a commit that adds "a.txt" and "same.txt"
+      And a commit that adds "a.txt"
+      And a commit that adds "same.txt"
       And a commit that changes "a.txt"
       And a new branch "topic" is checked out
       And a commit that changes "a.txt"
@@ -133,6 +134,26 @@ Feature: The changes command compares two commits, or a commit with the current 
         | change   | path  |
         | modified | a.txt |
 
+    # A missing commit older than the branch point leaves no doubt about it.
+    @GIT-LIST-001.6
+    Scenario: A clone that also has a commit before the branch point is enough
+      Given a clone with only the newest 3 commits of each branch
+      When I run "changes origin/main --merge-base"
+      Then it lists these changes:
+        | change   | path  |
+        | modified | a.txt |
+
+    # The branch point is the newest commit of main itself, so the commit that topic lacks cannot hide a later one.
+    @GIT-LIST-001.6
+    Scenario: After a merge of the other branch, a clone needs no more of the current branch
+      Given a commit that changes "a.txt"
+      And a merge of "main"
+      And a clone with only the newest 2 commits of each branch
+      When I run "changes origin/main --merge-base"
+      Then it lists these changes:
+        | change   | path  |
+        | modified | a.txt |
+
     # On main, the current commit is neither the branch point nor the second commit, so using it for either shows.
     @GIT-LIST-001.7
     Scenario: With the split option and two commits, their branch point is compared with the second
@@ -150,7 +171,8 @@ Feature: The changes command compares two commits, or a commit with the current 
         | change   | path  |
         | modified | a.txt |
 
-    @GIT-LIST-001.8
+    # The new b.txt has the content of the deleted c.txt, so a command that looks for moves would list one here.
+    @GIT-LIST-001.8 @GIT-LIST-002.7
     Scenario: With the current state option, one commit is compared with the current state
       Given the new file "b.txt"
       And an edit of "same.txt"
@@ -180,7 +202,7 @@ Feature: The changes command compares two commits, or a commit with the current 
         | added    | b.txt    |
         | modified | same.txt |
 
-    @GIT-LIST-001.9
+    @GIT-LIST-001.9 @GIT-CLI-001.5
     Scenario: The current state option alone lists nothing when there are no uncommitted changes
       When I run "changes --uncommitted"
       Then it lists no changes
