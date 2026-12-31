@@ -1,4 +1,4 @@
-import { Context, type Duration, Effect } from "effect"
+import { Context, type Duration, Effect, Schema } from "effect"
 import { dual } from "effect/Function"
 
 /**
@@ -18,6 +18,14 @@ export interface Settings {
    */
   readonly env?: Readonly<Record<string, string | undefined>> | undefined
 }
+
+/** The shape of {@link Settings}, to decode them from outside the program or to add them to another schema. */
+export const SettingsSchema = Schema.Struct({
+  folder: Schema.optional(Schema.String),
+  command: Schema.optional(Schema.NonEmptyArray(Schema.String)),
+  timeout: Schema.optional(Schema.Duration),
+  env: Schema.optional(Schema.Record(Schema.String, Schema.UndefinedOr(Schema.String)))
+})
 
 /** Settings with the defaults filled in. An undefined `folder` is the current folder, and an undefined `timeout` no limit. */
 export interface FullSettings {

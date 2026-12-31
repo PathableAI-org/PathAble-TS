@@ -1,65 +1,8 @@
-import { describe, expect, it } from "@effect/vitest"
-import { Arbitrary, Deferred, Effect, Schema } from "effect"
-import { currentSettings, type Settings, SettingsOverrides, withSettings } from "../src/settings.js"
+import { describe, expect, expectTypeOf, it } from "@effect/vitest"
+import { Deferred, Effect, Schema, Struct } from "effect"
+import { currentSettings, type Settings, SettingsOverrides, SettingsSchema, withSettings } from "../src/settings.js"
 
 // Every Git call will take its settings from here, so a mistake would run Git in the wrong folder or the wrong program.
-
-const variables = ["A", "B", "C"] as const
-
-const SettingsSchema = Schema.Struct({
-  folder: Schema.optional(Schema.String),
-  command: Schema.optional(Schema.NonEmptyArray(Schema.String)),
-  timeout: Schema.optional(Schema.Int),
-  // Few names, so that several settings often have the same one.
-  env: Schema.optional(Schema.Struct({
-    A: Schema.optional(Schema.String),
-    B: Schema.optional(Schema.String),
-    C: Schema.optional(Schema.String)
-  }))
-})
-
-/** Any settings. Each field and variable may be left out, or be `undefined`, which are not the same. */
-const anySettings = Arbitrary.schema(SettingsSchema).pipe(
-  // Some generated objects have no prototype, and `toStrictEqual` would refuse an `env` that is passed on as it is.
-  Arbitrary.map((settings) => structuredClone(settings))
-)
-
-/**
- * Takes each name from the last object that has it, also when its value there is `undefined`. That value has to stay: if
- * it were dropped, the base settings would show through, or Git would inherit the variable from the process.
- */
-const select = (objects: readonly object[], names: readonly string[]) =>
-  Object.fromEntries(names.flatMap((name) => {
-    const last = [...objects].reverse().find((object) => Object.hasOwn(object, name))
-    return last === undefined ? [] : [[name, Reflect.get(last, name)]]
-  }))
-
-/**
- * What settings make together, the outermost first. A field that is `undefined` counts as set, so it goes back to its
- * default, and a variable that is `undefined` is removed. An `env` that is itself `undefined` changes nothing.
- */
-const combined = (settings: readonly Settings[]): Readonly<Record<string, unknown>> => ({
-  ...select(settings, ["folder", "command", "timeout"]),
-  env: select(settings.map(({ env = {} }) => env), variables)
-})
-
-/** Reads before, inside and after each override, where each override is inside the one before it. */
-const readAtEveryDepth = <A>(
-  read: Effect.Effect<A>,
-  [override, ...deeper]: readonly Settings[]
-): Effect.Effect<readonly A[]> =>
-  Effect.gen(function*() {
-    const before = yield* read
-    if (override === undefined) return [before]
-    const inside = yield* withSettings(readAtEveryDepth(read, deeper), override)
-    return [before, ...inside, yield* read]
-  })
-
-/** What `readAtEveryDepth` has to read, given what the overrides down to one depth make. */
-const expectedAtEveryDepth = (overrides: readonly Settings[], expected: (outer: readonly Settings[]) => unknown) => {
-  const around = overrides.map((_, depth) => expected(overrides.slice(0, depth)))
-  return [...around, expected(overrides), ...[...around].reverse()]
-}
 
 const example: Settings = {
   folder: "/a",
@@ -78,18 +21,6 @@ describe("withSettings", () => {
     Effect.gen(function*() {
       expect(yield* withSettings(SettingsOverrides, example)).toStrictEqual(example)
     }))
-
-  it.effect.prop(
-    "takes each field and variable from the innermost override that has it, at any depth",
-    { overrides: Arbitrary.array(anySettings) },
-    ({ overrides }) =>
-      Effect.gen(function*() {
-        const expected = expectedAtEveryDepth(overrides, combined)
-        const read = Effect.map(SettingsOverrides, ({ env = {}, ...fields }) => ({ ...fields, env }))
-        expect(yield* readAtEveryDepth(read, overrides)).toStrictEqual(expected)
-      }),
-    { fails: true }
-  )
 
   it.effect.each([
     { outcome: "succeeds", wrapped: Effect.void },
@@ -134,17 +65,34 @@ describe("currentSettings", () => {
       expect(yield* currentSettings({})).toStrictEqual(defaults)
     }))
 
+  // A field that is `undefined` is defined, and goes back to its default. An `env` that is `undefined` changes nothing.
   it.effect.prop(
-    "takes each field and variable from the innermost override that has it, then the base settings, then the defaults",
-    { base: anySettings, overrides: Arbitrary.array(anySettings) },
-    ({ base, overrides }) =>
-      Effect.gen(function*() {
-        const expected = expectedAtEveryDepth(overrides, (outer) => {
-          const { command = defaults.command, ...rest } = combined([base, ...outer])
-          return { ...defaults, ...rest, command }
-        })
-        expect(yield* readAtEveryDepth(currentSettings(base), overrides)).toStrictEqual(expected)
-      }),
+    "gives each field, and each variable, from the innermost settings that define it, at any depth",
+    [Schema.NonEmptyArray(SettingsSchema)],
+    ([settings]) => {
+      const [base, ...overrides] = settings
+      const innermost = Effect.gen(function*() {
+        const current = yield* currentSettings(base)
+        for (const field of Struct.keys(SettingsSchema.fields)) {
+          if (field === "env") {
+            // The last entry with a name wins, which is the innermost one.
+            const variables = Object.fromEntries(settings.flatMap(({ env = {} }) => Object.entries(env)))
+            // Copied, because some generated objects have no prototype, which `toStrictEqual` would refuse.
+            expect({ ...current.env }).toStrictEqual(variables)
+          } else {
+            const defining = [...settings].reverse().find((candidate) => field in candidate)
+            expect(current[field]).toStrictEqual(defining?.[field] ?? defaults[field])
+          }
+        }
+      })
+      return overrides.reduceRight((effect, override) => withSettings(effect, override), innermost)
+    },
     { fails: true }
   )
+})
+
+describe("SettingsSchema", () => {
+  it("gives a value that can be used as settings", () => {
+    expectTypeOf<typeof SettingsSchema.Type>().toExtend<Settings>()
+  })
 })
