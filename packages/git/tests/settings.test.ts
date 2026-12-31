@@ -1,64 +1,84 @@
 import { describe, expect, it } from "@effect/vitest"
-import { Deferred, Effect } from "effect"
+import { Deferred, Effect, Schema } from "effect"
 import { currentSettings, type Settings, SettingsOverrides, withSettings } from "../src/settings.js"
 
 // Every Git call will take its settings from here, so a mistake would run Git in the wrong folder or the wrong program.
 
-const outer = {
-  folder: "/outer",
+const variables = ["A", "B", "C"] as const
+
+/** Any settings. Each field and variable may be left out, or be `undefined`, which are not the same. */
+const AnySettings = Schema.Struct({
+  folder: Schema.optional(Schema.String),
+  command: Schema.optional(Schema.NonEmptyArray(Schema.String)),
+  timeout: Schema.optional(Schema.Int),
+  // Few names, so that several settings often have the same one.
+  env: Schema.optional(Schema.Struct({
+    A: Schema.optional(Schema.String),
+    B: Schema.optional(Schema.String),
+    C: Schema.optional(Schema.String)
+  }))
+})
+
+/** Takes each name from the last object that has it, also when its value there is `undefined`. */
+const select = (objects: readonly object[], names: readonly string[]) =>
+  Object.fromEntries(names.flatMap((name) => {
+    const last = [...objects].reverse().find((object) => Object.hasOwn(object, name))
+    return last === undefined ? [] : [[name, Reflect.get(last, name)]]
+  }))
+
+/** What settings make together, the outermost first. */
+const combined = (settings: readonly Settings[]): Readonly<Record<string, unknown>> => ({
+  ...select(settings, ["folder", "command", "timeout"]),
+  env: select(settings.map(({ env = {} }) => env), variables)
+})
+
+/** Reads before, inside and after each override, where each override is inside the one before it. */
+const readAtEveryDepth = <A>(
+  read: Effect.Effect<A>,
+  [override, ...deeper]: readonly Settings[]
+): Effect.Effect<readonly A[]> =>
+  Effect.gen(function*() {
+    const before = yield* read
+    if (override === undefined) return [before]
+    const inside = yield* withSettings(readAtEveryDepth(read, deeper), override)
+    return [before, ...inside, yield* read]
+  })
+
+/** What `readAtEveryDepth` has to read, given what the overrides down to one depth make. */
+const expectedAtEveryDepth = (overrides: readonly Settings[], expected: (outer: readonly Settings[]) => unknown) => {
+  const around = overrides.map((_, depth) => expected(overrides.slice(0, depth)))
+  return [...around, expected(overrides), ...[...around].reverse()]
+}
+
+const example: Settings = {
+  folder: "/a",
   command: ["docker", "exec", "box", "git"],
   timeout: "30 seconds",
-  env: { A: "1", B: "2" }
-} as const satisfies Settings
-
-/** What each override makes of `outer`, whether that is an outer override or the base settings. */
-const overrides: readonly { name: string; override: Settings; expected: Settings }[] = [
-  { name: "folder", override: { folder: "inner" }, expected: { ...outer, folder: "inner" } },
-  { name: "command, as a whole", override: { command: ["other"] }, expected: { ...outer, command: ["other"] } },
-  { name: "timeout", override: { timeout: "5 minutes" }, expected: { ...outer, timeout: "5 minutes" } },
-  {
-    name: "env, one variable at a time",
-    override: { env: { B: "3", C: "4" } },
-    expected: { ...outer, env: { A: "1", B: "3", C: "4" } }
-  },
-  // The variables stay in `env`, because without them Git would inherit the ones of the process.
-  {
-    name: "env, removing variables",
-    override: { env: { A: undefined, C: undefined } },
-    expected: { ...outer, env: { A: undefined, B: "2", C: undefined } }
-  },
-  { name: "nothing, when env is undefined", override: { env: undefined }, expected: outer }
-]
-
-const reset: Settings = { folder: undefined, command: undefined, timeout: undefined }
+  env: { A: "1" }
+}
 
 describe("withSettings", () => {
   it.effect.fails("overrides settings for the effect it is piped to", () =>
     Effect.gen(function*() {
-      expect(yield* SettingsOverrides.pipe(withSettings(outer))).toStrictEqual(outer)
+      expect(yield* SettingsOverrides.pipe(withSettings(example))).toStrictEqual(example)
     }))
 
   it.effect.fails("overrides settings for the effect it is called with", () =>
     Effect.gen(function*() {
-      expect(yield* withSettings(SettingsOverrides, outer)).toStrictEqual(outer)
+      expect(yield* withSettings(SettingsOverrides, example)).toStrictEqual(example)
     }))
 
-  it.effect.each(overrides)(
-    "inside another override, overrides $name",
-    ({ expected, override }) =>
+  it.effect.prop(
+    "takes each field and variable from the innermost override that has it, at any depth",
+    { overrides: Schema.Array(AnySettings) },
+    ({ overrides }) =>
       Effect.gen(function*() {
-        const seen = yield* SettingsOverrides.pipe(withSettings(override), withSettings(outer))
-        expect(seen).toStrictEqual(expected)
+        const expected = expectedAtEveryDepth(overrides, combined)
+        const read = Effect.map(SettingsOverrides, ({ env = {}, ...fields }) => ({ ...fields, env }))
+        expect(yield* readAtEveryDepth(read, overrides)).toStrictEqual(expected)
       }),
     { fails: true }
   )
-
-  // An override that dropped these fields would let the base settings through.
-  it.effect.fails("inside another override, keeps the fields that go back to their default", () =>
-    Effect.gen(function*() {
-      const seen = yield* withSettings(withSettings(SettingsOverrides, reset), outer)
-      expect(seen).toStrictEqual({ ...outer, ...reset })
-    }))
 
   it.effect.each([
     { outcome: "succeeds", wrapped: Effect.void },
@@ -98,43 +118,22 @@ describe("withSettings", () => {
 describe("currentSettings", () => {
   const defaults = { folder: undefined, command: ["git"], timeout: undefined, env: {} }
 
-  it.effect.each([
-    { base: {}, state: "left out" },
-    { base: { ...reset, env: undefined }, state: "undefined" }
-  ])("gives the defaults of base settings that are $state", ({ base }) =>
+  it.effect.fails("gives the defaults when nothing is set", () =>
     Effect.gen(function*() {
-      expect(yield* currentSettings(base)).toStrictEqual(defaults)
-    }), { fails: true })
-
-  it.effect.fails("gives the base settings when nothing overrides them", () =>
-    Effect.gen(function*() {
-      expect(yield* currentSettings(outer)).toStrictEqual(outer)
+      expect(yield* currentSettings({})).toStrictEqual(defaults)
     }))
 
-  it.effect.fails("leaves the base settings as they were", () =>
-    Effect.gen(function*() {
-      const base = { env: { A: "1" } }
-      yield* currentSettings(base).pipe(withSettings({ folder: "/inner", env: { B: "2" } }))
-      expect(base).toStrictEqual({ env: { A: "1" } })
-    }))
-
-  it.effect.fails("puts an override over the defaults when there are no base settings", () =>
-    Effect.gen(function*() {
-      expect(yield* currentSettings({}).pipe(withSettings(outer))).toStrictEqual(outer)
-    }))
-
-  it.effect.each(overrides)(
-    "puts an override over the base settings: $name",
-    ({ expected, override }) =>
+  it.effect.prop(
+    "takes each field and variable from the innermost override that has it, then the base settings, then the defaults",
+    { base: AnySettings, overrides: Schema.Array(AnySettings) },
+    ({ base, overrides }) =>
       Effect.gen(function*() {
-        expect(yield* currentSettings(outer).pipe(withSettings(override))).toStrictEqual(expected)
+        const expected = expectedAtEveryDepth(overrides, (outer) => {
+          const { command = defaults.command, ...rest } = combined([base, ...outer])
+          return { ...defaults, ...rest, command }
+        })
+        expect(yield* readAtEveryDepth(currentSettings(base), overrides)).toStrictEqual(expected)
       }),
     { fails: true }
   )
-
-  it.effect.fails("gives the default, not the base setting, of a field that an override sets to undefined", () =>
-    Effect.gen(function*() {
-      const seen = yield* currentSettings(outer).pipe(withSettings(reset))
-      expect(seen).toStrictEqual({ ...defaults, env: outer.env })
-    }))
 })
