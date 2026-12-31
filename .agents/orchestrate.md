@@ -32,8 +32,7 @@ Pass the issue URL, or the task file's absolute path, as `task` to the roles tha
 Besides the skill's stop points, stop for the person when:
 
 - the task needs a new package, or code that belongs in a different package, that it did not name;
-- the task adds or changes behaviour that needs an accepted requirement by
-  [the package rules](package-rules.md#requirements-and-specs), and none states it. The person settles it with
+- the task adds or changes behaviour of an executable that no accepted requirement states. The person settles it with
   `/requirements:write-requirement`, in its own pull request;
 - the task changes what an API's tests already assert about its contract, and does not say so;
 - a package would have to name a PathAble product, repository or client to do its job;

@@ -73,8 +73,9 @@ the `pathable-engineering`, `pathable-context`, `requirements` and `effect` plug
 [agent-plugins](https://github.com/PathableAI-org/agent-plugins) marketplace at one pinned commit. A change usually goes
 through these steps:
 
-1. `/requirements:write-requirement` settles with you what the package promises its callers, and opens a pull request
-   with one short file for each requirement. Skip it when the promises stay the same.
+1. `/requirements:write-requirement` settles with you what the package's command promises, and opens a pull request
+   with one short file for each requirement. Skip it when the promises stay the same, or when the package has no
+   command.
 2. `/pathable-engineering:grill-me` settles the plan with you.
 3. `/pathable-engineering:to-epic` files it as an issue.
 4. `/pathable-engineering:orchestrate <issue URL>` builds, checks and reviews it, and opens one pull request.
