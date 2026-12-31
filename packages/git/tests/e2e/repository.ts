@@ -65,11 +65,12 @@ const createRepository = (): Repository => {
   return repository
 }
 
-/** Clones every branch of a repository, with only the newest `depth` commits of each. */
+/** Clones every branch of a repository, with only the newest `depth` commits of each, and without what only a tag names. */
 const cloneNewest = (origin: Repository, depth: number): Repository => {
   const clone = open(mkdtempSync(join(root, "clone-")))
   // Git ignores the depth for a plain path.
-  clone.git("clone", "--quiet", `--depth=${String(depth)}`, "--no-single-branch", `file://${origin.path}`, ".")
+  const limits = [`--depth=${String(depth)}`, "--no-single-branch", "--no-tags"]
+  clone.git("clone", "--quiet", ...limits, `file://${origin.path}`, ".")
   return clone
 }
 

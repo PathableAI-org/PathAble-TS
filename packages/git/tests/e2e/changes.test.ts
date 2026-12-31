@@ -218,7 +218,7 @@ test.concurrent.fails.for<[State, string[], object]>([
 })
 
 test.concurrent.fails("GIT-LIST-001.4: one commit is compared with the current commit", async () => {
-  const outcome = await changes(inState("an edit and an untracked file"), "main")
+  const outcome = await changes(inState("a staged edit"), "main")
   expect(outcome).toEqual(answers(modified("a.txt"), deleted("c.txt")))
 })
 
@@ -228,7 +228,7 @@ test.concurrent.fails("GIT-LIST-001.5: the first of two commits is compared with
 })
 
 test.concurrent.fails.for<[State, string]>([
-  ["an edit and an untracked file", "main"],
+  ["a staged edit", "main"],
   ["a clone that lacks only what came before the branch point", "origin/main"]
 ])(
   "GIT-LIST-001.6: with the split option, the branch point is compared with the current commit: %s",
