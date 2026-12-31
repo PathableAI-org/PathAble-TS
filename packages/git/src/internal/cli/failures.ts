@@ -5,11 +5,11 @@ export class NoCommand extends Schema.TaggedError<NoCommand>()("NoCommand", {}) 
   override readonly message = "no command given"
 }
 
-/** The command is known, and nothing answers it yet. */
-export class NotImplemented extends Schema.TaggedError<NotImplemented>()("NotImplemented", {
-  command: Schema.String
+/** Standard output refused some or all of the answer. */
+export class AnswerNotWritten extends Schema.TaggedError<AnswerNotWritten>()("AnswerNotWritten", {
+  reason: Schema.String
 }) {
   override get message(): string {
-    return `not implemented: ${this.command}`
+    return `cannot write the answer: ${this.reason}`
   }
 }

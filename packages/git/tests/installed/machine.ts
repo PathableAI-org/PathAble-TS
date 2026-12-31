@@ -51,8 +51,8 @@ const runtimes = {
 
 type Runtime = keyof typeof runtimes
 
-/** The scripts that pnpm installs for a package's executable call these. */
-const shellPrograms = ["dirname", "sed", "sh", "uname"]
+/** The scripts that pnpm installs for a package's executable call these, and one test calls `mkfifo`. */
+const shellPrograms = ["dirname", "mkfifo", "sed", "sh", "uname"]
 
 /** Settings that some networks need to reach the npm registry. Commands get no other variable of the person's. */
 const networkSettings = Object.fromEntries(

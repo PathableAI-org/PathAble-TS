@@ -37,6 +37,7 @@
     "deno": "npm:deno@2.9.10",
     "effect": "catalog:effect",
     "esbuild": "0.28.1",
+    "quickpickle": "catalog:",
     "vitest": "catalog:"
   },
   "peerDependencies": {

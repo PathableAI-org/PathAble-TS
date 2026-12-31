@@ -40,14 +40,18 @@ These rules hold for everything under `packages/`.
 
 ## Requirements and specs
 
-- Every package keeps requirements, in `packages/<name>/requirements/`. They say what a program that calls the package, or
-  a person or script that runs its executable, can rely on, one requirement in each file.
-  [Requirements](planning.md#requirements) in the planning file has the rules.
-- The accepted requirement comes before the code. Behaviour that a caller relies on is built only once a requirement on
-  `main` states it.
+- A package with an executable keeps requirements, in `packages/<name>/requirements/`, one in each file. They say what the
+  people and scripts that run it can rely on. [Requirements](planning.md#requirements) in the planning file has the
+  rules.
+- The accepted requirement comes before the code. Behaviour of the executable is built only once a requirement on `main`
+  states it.
+- No package keeps requirements for its API. Where there is an executable, the API is designed to meet the executable's
+  requirements. The API's own tests state the rest of its contract, or all of it where there is no executable. They say
+  each rule in words and cite no requirement. A change to what they assert is a change to the
+  [public contract](#public-contract).
 - Requirements hold behaviour, in words. Export names, types, error tags and service keys belong to the code, its JSDoc
   and the package's `README.md`.
-- Root tooling keeps no requirements.
+- Root tooling and a package without an executable keep no requirements.
 - No package keeps a spec. Only a person decides to add one: the shared skills decide once for the whole repository
   whether tests protect a spec's claims or the requirements' acceptance criteria, so one package's spec would change that
   for every package.
@@ -118,9 +122,9 @@ A person approves every new package. Create `packages/<name>/` with:
 - `src/index.ts`, the public exports. Relative imports in `src/` and `tests/` end in `.js`.
 - `tests/`, with files named `*.test.ts`.
 - `README.md`: what the package is for, who uses it, how to install it and one working example.
-- `AGENTS.md`, with its `CLAUDE.md`, holding a `## Hard cases` list: the awkward situations each requirement of the
-  package has to answer.
-- `requirements/`, with the first accepted requirements, before any code that keeps them.
+- `AGENTS.md`, with its `CLAUDE.md`, holding a `## Hard cases` list: the awkward situations that the
+  package's requirements and the tests of its API have to answer.
+- `requirements/`, when it has an executable, with the first accepted requirements, before any code that keeps them.
 - `LICENSE`, a copy of the root one.
 
 Then add the package to the table in the root `README.md`, add a `minor` changeset for its first release, and create

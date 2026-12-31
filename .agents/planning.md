@@ -11,12 +11,13 @@ A delivery is a change to one package, or to the root tooling.
 
 1. **Outcome**, **package** and **consumer**: what a program that uses the package can do once it is released, and which
    project or team needs it first.
-2. **Requirements**: the accepted requirements the change meets, by ID. Behaviour that callers rely on and no requirement
-   states is parked for `/requirements:write-requirement`.
+2. **Requirements**: the accepted requirements the change meets, by ID. Behaviour of an executable that no
+   requirement states is parked for `/requirements:write-requirement`.
 3. **Fit**: whether it belongs in that package, in another, in a new one or in the consumer's own repository. Read
    [Each package is its own project](package-rules.md#each-package-is-its-own-project).
-4. **Contract**: the exports, types, errors, services and layers a consumer sees, and whether the change is breaking.
-   Read [Public contract](package-rules.md#public-contract) and the package's current exports first.
+4. **Contract**: the exports, types, errors, services and layers a consumer sees, any rule that only the API's tests will
+   state, and whether the change is breaking. Read [Public contract](package-rules.md#public-contract) and the package's
+   current exports first.
 5. **Out of scope** and **dependencies**, including every new runtime or peer dependency. Look for a maintained library,
    or a module in Effect itself, before planning new code.
 6. **Merge class** and **release**: from [git-workflow.md](git-workflow.md#merge-class), with the changeset bump.
@@ -50,15 +51,14 @@ requirement answers each case that applies to it in one of these ways:
 
 ## Requirements
 
-Every package keeps requirements and none keeps a spec.
+A package with an executable keeps requirements, for the executable only, and no package keeps a spec.
 
 - **Root:** `packages/<name>/requirements/`, with one file for each requirement and no subfolders. Search only the
   package's own folder: a requirement never depends on another package's.
 - **IDs:** `<PACKAGE>-<AREA>-<NNN>`, such as `GIT-LIST-001`. The first part is the package's folder name in capitals,
   without hyphens. The area is `ALL` for what holds for everything the package does, or one word for a feature. A
   criterion's ID adds a dot and a number, such as `GIT-LIST-001.2`.
-- **Who relies on them:** programs that call the package and, when it has an executable, the people and scripts that run
-  it. Write "a program" or "the caller", never a named project.
+- **Who relies on them:** the people and scripts that run the package's executable. Never name a project.
 - **Terms:** the package's `GLOSSARY.md`.
 - **Interface:** say in words what a caller asks and what it learns, failures included. Never name an export, a type or
   an error tag. Those are the interface, which the delivery settles, although a caller would have to be told before one
@@ -72,10 +72,14 @@ The `requirements` plugin's `claim-coverage` and `claims-in-vitest` skills hold 
 This section holds what is specific to this repository.
 
 - **Where tests live:** `packages/<name>/tests/`, in Vitest. Tests that install the packed package and run it from
-  outside go in `packages/<name>/tests/installed/`.
+  outside go in `packages/<name>/tests/installed/`. A package may also keep Gherkin scenarios, which Vitest runs through
+  `quickpickle` as a project of its own in `vitest.config.ts`.
 - **Citation:** the criterion's ID starts the test's title, such as `GIT-LIST-001.2: <the rule in words>`. It goes in a
-  `describe` title only when every test inside would fail for that criterion.
-- **Pending:** a test that waits for its code is marked with Vitest's `.fails`. A criterion whose code is not built and
+  `describe` title only when every test inside would fail for that criterion. A scenario has the ID in a tag, such as
+  `@GIT-LIST-001.2`, and `pnpm test -t GIT-LIST-001.2` finds both.
+- **Pending:** a test that waits for its code is marked with Vitest's `.fails`, and a scenario with the tag `@fails`. The
+  tag also accepts a step that breaks or does not exist, so the package's steps fail the run when a scenario never
+  compares its outcome. A criterion whose code is not built and
   that has no test yet has a row under `## Pending` in `packages/<name>/tests/claims.md`.
 - **Accepted gaps:** a row under `## Accepted gaps` in the same file. Only a person accepts one.
 - **Generated inputs:** a criterion about a set of inputs gets a property test, with `it.prop` or `it.effect.prop` from
@@ -86,7 +90,9 @@ This section holds what is specific to this repository.
 
 ## Decisions
 
-- What a package's callers can rely on: a requirement of that package, through `/requirements:write-requirement`.
+- What the users of a package's executable can rely on: a requirement of that package, through
+  `/requirements:write-requirement`.
+- What a program that calls a package can rely on, beyond those requirements: the tests of its API, changed through a task.
 - The names, types and error tags of a package's exports: its code, JSDoc and `README.md`, changed through a task.
 - A rule for one package's code: that package's `AGENTS.md`. A rule for every package:
   [package-rules.md](package-rules.md).

@@ -4,7 +4,7 @@ Ask questions about a Git repository, from an [Effect](https://effect.website) v
 files changed, what a file held at a commit, and what state the checkout is in.
 
 **Status:** early. The package has only the executable, `pathable-git`, which answers no question about a repository yet.
-`pathable-git --version` works, and `pathable-git version` fails as not implemented for now.
+`pathable-git version` and `pathable-git --version` print its version.
 [How it works](#how-it-works) describes the first full release, and [ROADMAP.md](ROADMAP.md) lists what it will do.
 
 ## Who it is for
@@ -25,11 +25,11 @@ directly, start it through your package manager:
 | Bun     | `bun --bun pathable-git`                       | `pnpm exec <command>` | `npx -c '<command>'` |
 | Deno    | `deno run -A npm:@pathableai/git/pathable-git` | `pnpm exec <command>` | `npx -c '<command>'` |
 
-- `pathable-git --version` prints the installed version and the runtime it ran on.
+- `pathable-git version`, like `pathable-git --version`, prints the installed version and the runtime it ran on.
 - Without `--bun`, Bun starts the command on Node.js.
 - `-A` gives the command every Deno permission.
 - With npm, the quotes and `-c` matter: `npx bun …` downloads Bun instead of using yours.
-- The command ends with a non-zero exit status when it cannot answer, and writes the reason to standard error.
+- The command ends with a non-zero exit status when it cannot answer or cannot write its whole answer, and writes the reason to standard error.
 
 ## How it works
 
