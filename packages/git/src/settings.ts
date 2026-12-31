@@ -28,7 +28,9 @@ export interface FullSettings {
 }
 
 /** What every {@link withSettings} around the running effect sets together, without the program's own settings. */
-export const Overrides = Context.Reference<Settings>("@pathableai/git/Overrides", { defaultValue: () => ({}) })
+export const SettingsOverrides = Context.Reference<Settings>("@pathableai/git/SettingsOverrides", {
+  defaultValue: () => ({})
+})
 
 /**
  * Overrides settings for the effect it wraps, and for nothing else. The innermost override wins, field by field. The
@@ -43,6 +45,6 @@ export const withSettings: {
     Effect.die(new Error("withSettings is not implemented"))
 )
 
-/** The settings to start Git with now: the {@link Overrides} over `base`, which holds the program's own settings. */
+/** The settings to start Git with now: the {@link SettingsOverrides} over `base`, which holds the program's own settings. */
 export const currentSettings = (_base: Settings): Effect.Effect<FullSettings> =>
   Effect.die(new Error("currentSettings is not implemented"))

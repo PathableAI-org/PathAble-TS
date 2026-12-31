@@ -1,6 +1,6 @@
 import { describe, expect, it } from "@effect/vitest"
 import { Deferred, Effect } from "effect"
-import { currentSettings, Overrides, type Settings, withSettings } from "../src/internal/settings.js"
+import { currentSettings, type Settings, SettingsOverrides, withSettings } from "../src/settings.js"
 
 // Every Git call will take its settings from here, so a mistake would run Git in the wrong folder or the wrong program.
 
@@ -35,19 +35,19 @@ const reset: Settings = { folder: undefined, command: undefined, timeout: undefi
 describe("withSettings", () => {
   it.effect.fails("overrides settings for the effect it is piped to", () =>
     Effect.gen(function*() {
-      expect(yield* Overrides.pipe(withSettings(outer))).toStrictEqual(outer)
+      expect(yield* SettingsOverrides.pipe(withSettings(outer))).toStrictEqual(outer)
     }))
 
   it.effect.fails("overrides settings for the effect it is called with", () =>
     Effect.gen(function*() {
-      expect(yield* withSettings(Overrides, outer)).toStrictEqual(outer)
+      expect(yield* withSettings(SettingsOverrides, outer)).toStrictEqual(outer)
     }))
 
   it.effect.each(overrides)(
     "inside another override, overrides $name",
     ({ expected, override }) =>
       Effect.gen(function*() {
-        const seen = yield* Overrides.pipe(withSettings(override), withSettings(outer))
+        const seen = yield* SettingsOverrides.pipe(withSettings(override), withSettings(outer))
         expect(seen).toStrictEqual(expected)
       }),
     { fails: true }
@@ -56,7 +56,7 @@ describe("withSettings", () => {
   // An override that dropped these fields would let the base settings through.
   it.effect.fails("inside another override, keeps the fields that go back to their default", () =>
     Effect.gen(function*() {
-      const seen = yield* withSettings(withSettings(Overrides, reset), outer)
+      const seen = yield* withSettings(withSettings(SettingsOverrides, reset), outer)
       expect(seen).toStrictEqual({ ...outer, ...reset })
     }))
 
@@ -66,7 +66,7 @@ describe("withSettings", () => {
   ])("stops overriding after an effect that $outcome", ({ wrapped }) =>
     Effect.gen(function*() {
       const inner = wrapped.pipe(withSettings({ folder: "/inner", env: { B: "2" } }), Effect.ignore)
-      const seen = yield* Effect.andThen(inner, Overrides).pipe(withSettings({ env: { A: "1" } }))
+      const seen = yield* Effect.andThen(inner, SettingsOverrides).pipe(withSettings({ env: { A: "1" } }))
       expect(seen).toStrictEqual({ env: { A: "1" } })
     }), { fails: true })
 
