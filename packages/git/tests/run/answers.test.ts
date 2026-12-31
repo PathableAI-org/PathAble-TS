@@ -136,7 +136,7 @@ describe("git.run and the exit code", () => {
     { fails: true }
   )
 
-  // The property above meets each of these only now and then.
+  // Chosen by hand, because arbitrary codes meet these cases seldom.
   it.effect.each([
     { exitCode: 0, exitCodes: [1], state: "only 1 is accepted" },
     { exitCode: 0, exitCodes: [], state: "no code is accepted" },
