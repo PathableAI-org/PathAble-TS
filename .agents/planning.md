@@ -74,6 +74,9 @@ This section holds what is specific to this repository.
 - **Where tests live:** `packages/<name>/tests/`, in Vitest. Tests that install the packed package and run it from
   outside go in `packages/<name>/tests/e2e/`. They may be Gherkin scenarios, which Vitest runs through `quickpickle` as a
   project of its own in `vitest.config.ts`.
+- **Affected tests:** on a pull request, CI runs every project whose name ends in ` scenarios`, and from the others only the
+  tests that the change affects (`--changed`). Vitest finds those through imports, so a test that runs the built package
+  goes in a project with such a name. The merge queue runs every test.
 - **Citation:** the criterion's ID starts the test's title, such as `GIT-LIST-001.2: <the rule in words>`. It goes in a
   `describe` title only when every test inside would fail for that criterion. A scenario has the ID in a tag, such as
   `@GIT-LIST-001.2`, and `pnpm test -t GIT-LIST-001.2` finds both.
