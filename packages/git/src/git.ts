@@ -1,6 +1,7 @@
 import { Context, Effect, type FileSystem, Layer, type Path } from "effect"
 import type { ChildProcessSpawner } from "effect/process"
 import type { GitError } from "./errors.js"
+import { makeRun } from "./git/run.js"
 import type { Settings } from "./settings.js"
 
 /** What one call of `run` needs beside the arguments. The settings hold what is the same for every call. */
@@ -41,7 +42,13 @@ export class Git extends Context.Service<Git, {
 }>()("Git") {
   /** The service, with the settings of the whole program. `withSettings` overrides them for one effect. */
   static readonly layer = (
-    _settings: Settings = {}
+    settings: Settings = {}
   ): Layer.Layer<Git, never, ChildProcessSpawner.ChildProcessSpawner | FileSystem.FileSystem | Path.Path> =>
-    Layer.succeed(Git, { run: () => Effect.die(new Error("git.run is not implemented")) })
+    Layer.effect(
+      Git,
+      Effect.gen(function*() {
+        const run = yield* makeRun(settings)
+        return { run }
+      })
+    )
 }

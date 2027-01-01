@@ -52,7 +52,15 @@ Each requirement answers the ones that apply to it, as [Edge cases](../../.agent
 - `src/internal/cli/` holds the `effect/cli` wiring, and a command's handler only translates its arguments. `src/cli.ts`
   stays thin: it passes the runtime and the version to `main`.
 - `src/internal/` is for the code of the executable only. The `Git` service, its settings and everything else that a program
-  may import go directly in `src/`, never in `src/internal/`.
+  may import go elsewhere in `src/`, as the next section says.
+
+## Where code and tests go
+
+- `src/git.ts` holds what a caller of the `Git` service relies on: the signature and documentation of each method, and the
+  layer. How a method works goes in `src/git/`, in a file named for its subject. Small methods that share parsing share a
+  file.
+- The name of a test file starts with the name of the source file it covers, in the same folder under `tests/`. When one
+  file would hold too much, add a word for the subject, as in `tests/git/run.failures.test.ts`.
 
 ## Reading its output
 
