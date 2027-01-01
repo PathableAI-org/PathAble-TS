@@ -78,6 +78,9 @@ These add to [Tests](../../.agents/planning.md#tests) in the planning file.
   the whole state. As the package gains functions that can create a repository or check its state, use them in the steps
   in place of `git`. Never use the function under test to create or check the repository
   of its own test, because one fault could then be wrong in both places and pass.
+- What only an installed copy of the package shows is tested in `tests/installed/`, by scenarios with their own
+  `steps.ts`. They share one installation for each package manager and version, because installing is slow, so no step may
+  change what another scenario reads there.
 - Generate the repository, and work out the expected answer from what was generated, never by asking `git`. Where Git's
   own algorithm decides the answer, such as for renames, added lines and merges, build cases that have only one right
   answer.
