@@ -23,20 +23,21 @@ pnpm install
 
 Run these from the repository root. They cover the root tooling and every package.
 
-| Command               | What it does                                                                           |
-| --------------------- | -------------------------------------------------------------------------------------- |
-| `pnpm build`          | Compiles every package into its `dist/`                                                |
-| `pnpm typecheck`      | Type-checks with TypeScript 7                                                          |
-| `pnpm lint`           | Refuses check suppressions, then runs oxlint with type-aware and Effect rules          |
-| `pnpm lint:fix`       | The same, fixing what it can                                                           |
-| `pnpm format:check`   | Checks formatting with dprint; `pnpm format:write` formats                             |
-| `pnpm test`           | Runs every package's tests; `pnpm test packages/<name>` runs one package's             |
-| `pnpm check:unused`   | Reports unused code and dependencies with Fallow                                       |
-| `pnpm check:health`   | Reports functions over the complexity limits with Fallow                               |
-| `pnpm check:changes`  | Audits the changes on your branch with Fallow                                          |
-| `pnpm check:packages` | Packs each public package, checks it, then installs and imports it in an empty project |
-| `pnpm check:task`     | Builds, then runs every check above at once                                            |
-| `pnpm changeset`      | Records a change to a published package for its next release                           |
+| Command                           | What it does                                                                           |
+| --------------------------------- | -------------------------------------------------------------------------------------- |
+| `pnpm build`                      | Compiles every package into its `dist/`                                                |
+| `pnpm typecheck`                  | Type-checks with TypeScript 7                                                          |
+| `pnpm lint`                       | Refuses check suppressions, then runs oxlint with type-aware and Effect rules          |
+| `pnpm lint:fix`                   | The same, fixing what it can                                                           |
+| `pnpm format:check`               | Checks formatting with dprint; `pnpm format:write` formats                             |
+| `pnpm test`                       | Runs every package's tests; `pnpm test packages/<name>` runs one package's             |
+| `pnpm test --changed origin/main` | Runs only the tests that your changes affect                                           |
+| `pnpm check:unused`               | Reports unused code and dependencies with Fallow                                       |
+| `pnpm check:health`               | Reports functions over the complexity limits with Fallow                               |
+| `pnpm check:changes`              | Audits the changes on your branch with Fallow                                          |
+| `pnpm check:packages`             | Packs each public package, checks it, then installs and imports it in an empty project |
+| `pnpm check:task`                 | Builds, then runs every check above at once                                            |
+| `pnpm changeset`                  | Records a change to a published package for its next release                           |
 
 Run `pnpm build` before `pnpm lint` and `pnpm typecheck` when a package uses another package, because they read its
 built declarations. The pre-commit hook formats and lints staged files and runs `pnpm check:changes`.
