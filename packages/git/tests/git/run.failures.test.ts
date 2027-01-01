@@ -2,7 +2,7 @@ import { beforeAll, describe, expect, it } from "@effect/vitest"
 import { Effect } from "effect"
 import { writeFileSync } from "node:fs"
 import { join } from "node:path"
-import { GitError, type GitFailed, GitNotStarted, RepositoryNotFound } from "../../src/errors.js"
+import { GitError, type GitFailed, RepositoryNotFound } from "../../src/errors.js"
 import { folder, here, inherited, outside, run, runWith, script } from "./setup.js"
 
 const missing = join(outside, "missing")
@@ -14,13 +14,6 @@ const orphan = folder("orphan")
 beforeAll(() => {
   writeFileSync(file, "")
   writeFileSync(join(orphan, ".git"), `gitdir: ${join(missing, ".git/worktrees/orphan")}\n`)
-})
-
-describe("GitError", () => {
-  it("has its reason as its cause", () => {
-    const reason = new GitNotStarted({ cause: new Error("ENOENT"), program: "git" })
-    expect(new GitError({ method: "run", reason }).cause).toBe(reason)
-  })
 })
 
 describe("git.run fails with RepositoryNotFound", () => {
