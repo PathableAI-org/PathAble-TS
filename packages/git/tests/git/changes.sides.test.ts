@@ -1,5 +1,5 @@
 import { describe, expect, it } from "@effect/vitest"
-import { Effect } from "effect"
+import { Effect, Schema } from "effect"
 import type { ChangesOptions, ComparedState } from "../../src/git/changes.js"
 import {
   type Answers,
@@ -11,36 +11,26 @@ import {
   type Folder,
   folderAs,
   id,
+  Ids,
   lookUp,
   nothing,
   places
 } from "./changes.setup.js"
 
-const [head, main, other, point, otherPoint, parent] = [
-  id("a"),
-  id("b"),
-  id("c"),
-  id("d"),
-  id("f"),
-  id("e")
-]
+const [head, other, parent] = [id("a"), id("b"), id("c")]
 const [folderTree, headTree, noFiles] = [id("1"), id("2"), id("3")]
 
 const commit = (commitId: string): ComparedState => ({ _tag: "Commit", id: commitId })
 const empty: ComparedState = { _tag: "Empty" }
 const uncommitted: ComparedState = { _tag: "Uncommitted" }
 
-/** The answers in a repository with the branches `main` and `other`, the current commit and uncommitted changes. */
+/** The answers in a repository with a current commit, its parent and uncommitted changes. */
 const usual = (folder: Folder): Answers => ({
   ...places(folder),
   ...folderAs(folder, folderTree),
   [lookUp("HEAD")]: `${head}\n`,
-  [lookUp("main")]: `${main}\n`,
-  [lookUp("other")]: `${other}\n`,
   [`rev-parse ${head}^{tree}`]: `${headTree}\n`,
   [`rev-parse --verify --quiet ${head}^1`]: `${parent}\n`,
-  [`merge-base --all ${main} ${head}`]: `${point}\n`,
-  [`merge-base --all ${main} ${other}`]: `${otherPoint}\n`,
   [emptyTree]: `${noFiles}\n`
 })
 
@@ -55,7 +45,7 @@ interface Case {
   readonly sides: readonly [ComparedState, ComparedState]
 }
 
-describe("git.changes asks Git what differs between the right two sides, and names them", () => {
+describe("git.changes without from asks Git what differs between the right two sides, and names them", () => {
   const withoutCommit = { [lookUp("HEAD")]: nothing }
   // The folder holds what the current commit does.
   const clean = { "-C . write-tree": `${headTree}\n` }
@@ -129,62 +119,6 @@ describe("git.changes asks Git what differs between the right two sides, and nam
       answers: withoutCommit,
       compared: [noFiles, folderTree],
       sides: [empty, uncommitted]
-    },
-    {
-      title: "with from",
-      options: { from: "main" },
-      compared: [main, head],
-      sides: [commit(main), commit(head)]
-    },
-    {
-      title: "with from, and the others set to false",
-      options: { from: "main", mergeBase: false, uncommitted: false },
-      compared: [main, head],
-      sides: [commit(main), commit(head)]
-    },
-    {
-      title: "with from, in a repository with the longer IDs of SHA-256",
-      options: { from: "main" },
-      answers: { [lookUp("main")]: `${"b".repeat(64)}\n`, [lookUp("HEAD")]: `${"a".repeat(64)}\n` },
-      compared: ["b".repeat(64), "a".repeat(64)],
-      sides: [commit("b".repeat(64)), commit("a".repeat(64))]
-    },
-    {
-      title: "with from and uncommitted",
-      options: { from: "main", uncommitted: true },
-      compared: [main, folderTree],
-      sides: [commit(main), uncommitted]
-    },
-    {
-      title: "with from and uncommitted, when the current branch has no commit",
-      options: { from: "main", uncommitted: true },
-      answers: withoutCommit,
-      compared: [main, folderTree],
-      sides: [commit(main), uncommitted]
-    },
-    {
-      title: "with from and mergeBase",
-      options: { from: "main", mergeBase: true },
-      compared: [point, head],
-      sides: [commit(point), commit(head)]
-    },
-    {
-      title: "with from, mergeBase and uncommitted",
-      options: { from: "main", mergeBase: true, uncommitted: true },
-      compared: [point, folderTree],
-      sides: [commit(point), uncommitted]
-    },
-    {
-      title: "with from and to",
-      options: { from: "main", to: "other" },
-      compared: [main, other],
-      sides: [commit(main), commit(other)]
-    },
-    {
-      title: "with from, to and mergeBase",
-      options: { from: "main", mergeBase: true, to: "other" },
-      compared: [otherPoint, other],
-      sides: [commit(otherPoint), commit(other)]
     }
   ]
 
@@ -206,3 +140,46 @@ describe("git.changes asks Git what differs between the right two sides, and nam
     { fails: true }
   )
 })
+
+const isSet = Schema.optional(Schema.Boolean)
+const FromOptions = Schema.Union([
+  Schema.Struct({ from: Schema.Literal("main"), mergeBase: isSet, uncommitted: isSet }),
+  Schema.Struct({ from: Schema.Literal("main"), mergeBase: isSet, to: Schema.Literal("other") })
+])
+
+it.effect.prop(
+  "git.changes compares from the commit that from names or the branch point, with the folder, to or the current commit",
+  {
+    ids: Ids.check(Schema.isBetweenLength(5, 5)),
+    isClean: Schema.Boolean,
+    isEmpty: Schema.Boolean,
+    options: FromOptions
+  },
+  ({ ids, isClean, isEmpty, options }) =>
+    Effect.gen(function*() {
+      const [current = "", from = "", to = "", split = "", tree = ""] = ids
+      const isFolder = "uncommitted" in options && options.uncommitted === true
+      const second = "to" in options ? to : current
+      // Nothing needs the current commit to compare these two.
+      const needsNoCurrent = isFolder && options.mergeBase !== true
+      const comparison = yield* ask(
+        (folder) => ({
+          ...places(folder),
+          ...folderAs(folder, tree),
+          [lookUp("HEAD")]: isEmpty && needsNoCurrent ? nothing : `${current}\n`,
+          [lookUp("main")]: `${from}\n`,
+          [lookUp("other")]: `${to}\n`,
+          [`rev-parse ${current}^{tree}`]: `${isClean ? tree : headTree}\n`,
+          [`merge-base --all ${from} ${second}`]: `${split}\n`,
+          [compare(options.mergeBase === true ? split : from, isFolder ? tree : second)]: entry("A", "a")
+        }),
+        options
+      )
+      expect(comparison).toStrictEqual({
+        before: commit(options.mergeBase === true ? split : from),
+        after: isFolder ? uncommitted : commit(second),
+        changes: [{ path: "a", change: "added" }]
+      })
+    }),
+  { fails: true }
+)

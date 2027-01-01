@@ -1,5 +1,5 @@
 import { describe, expect, it } from "@effect/vitest"
-import { Effect } from "effect"
+import { Effect, Schema } from "effect"
 import { existsSync, readdirSync, readFileSync, statSync, utimesSync } from "node:fs"
 import { join } from "node:path"
 import {
@@ -126,47 +126,66 @@ describe("git.changes stages everything in a copy of the index", () => {
       })))
 })
 
+/** Part of a name, with characters that Git, a pattern or a list of lines could read as something else. */
+const Name = Schema.Literals(["", "a", " b", "line\nbreak", "*", ":(top)", "\u00e9", "-x", "\"q\""])
+
 describe("git.changes stages", () => {
   it.effect.fails("everything in the repository", () =>
     Effect.gen(function*() {
       expect(yield* inputOf(add, {}, {})).toStrictEqual([":/"])
     }))
 
-  it.effect.fails("a path that Git was told to skip, when it is in the folder after all", () =>
-    Effect.gen(function*() {
-      const input = yield* inputOf(
-        keepPresent,
-        { a: "1", "line\nbreak": "1", present: "1" },
-        { "-C . ls-files -z -t": "H a\0S absent\0S present\0S line\nbreak\0" }
-      )
-      expect(input).toStrictEqual(["present", "line\nbreak"])
-    }))
+  it.effect.prop(
+    "a path that Git was told to skip, when it is in the folder after all",
+    [Schema.Array(Schema.Struct({ isHere: Schema.Boolean, isSkipped: Schema.Boolean, name: Name }))],
+    ([entries]) =>
+      Effect.gen(function*() {
+        const paths = entries.map(({ name, ...entry }, index) => ({ ...entry, path: `${String(index)}${name}` }))
+        const here = paths.filter(({ isHere }) => isHere).map(({ path }) => [path, "1"])
+        const input = yield* inputOf(keepPresent, Object.fromEntries(here) as Files, {
+          "-C . ls-files -z -t": paths.map(({ isSkipped, path }) => `${isSkipped ? "S" : "H"} ${path}\0`).join("")
+        })
+        const expected = paths.filter(({ isHere, isSkipped }) => isHere && isSkipped).map(({ path }) => path)
+        // Without such a path, there is nothing to tell Git.
+        expect(input ?? []).toStrictEqual(expected)
+      }),
+    { fails: true }
+  )
 
-  it.effect.fails("a nested repository with a commit, and nothing of one without, which Git refuses", () =>
-    Effect.gen(function*() {
-      const files = { ".git/HEAD": "", "new/.git/HEAD": "", "with/.git/HEAD": "" }
-      const input = yield* inputOf(add, files, {
-        "-C . ls-files -z --others --exclude-standard": "c\0new/\0with/\0",
-        "-C new rev-parse --verify --quiet HEAD": nothing,
-        "-C with rev-parse --verify --quiet HEAD": `${id("b")}\n`
-      })
-      expect(input).toStrictEqual([":/", ":(top,exclude,literal)new"])
-    }))
-
-  // Git lists the files of a nested repository one by one when the outer one tracks a file there.
-  it.effect.fails("a new file beside a tracked one, unless it is in a nested repository without a commit", () =>
-    Effect.gen(function*() {
-      const files = { ".git/HEAD": "", "deep/new/.git/HEAD": "", "new/.git/HEAD": "", "with/.git/HEAD": "" }
-      const input = yield* inputOf(add, files, {
-        "-C . ls-files -z --others --exclude-standard": "deep/new/a\0e/f\0new/sub/folder/b*\0with/c\0",
-        "-C deep/new rev-parse --verify --quiet HEAD": nothing,
-        "-C new rev-parse --verify --quiet HEAD": nothing,
-        "-C with rev-parse --verify --quiet HEAD": `${id("b")}\n`
-      })
-      expect(input).toStrictEqual([
-        ":/",
-        ":(top,exclude,literal)deep/new/a",
-        ":(top,exclude,literal)new/sub/folder/b*"
-      ])
-    }))
+  // Git names a nested repository alone, or its files one by one when the outer repository tracks a file there. It
+  // refuses one without a commit.
+  it.effect.prop(
+    "every new path, but nothing of a nested repository without a commit",
+    [Schema.Array(Schema.Struct({
+      file: Schema.optional(Name),
+      kind: Schema.Literals(["folder", "repository", "repository without a commit"]),
+      name: Name,
+      parents: Schema.Literals(["", "deep/", "very/deep/"])
+    }))],
+    ([places]) =>
+      Effect.gen(function*() {
+        const found = places.map(({ file, kind, name, parents }, index) => {
+          const folder = `${parents}${String(index)}${name}`
+          const inFolder = `${folder}/sub/f${file ?? ""}`
+          return { folder, kind, path: file === undefined && kind !== "folder" ? `${folder}/` : inFolder }
+        })
+        const repositories = found.filter(({ kind }) => kind !== "folder")
+        const input = yield* inputOf(
+          add,
+          Object.fromEntries([".", ...repositories.map(({ folder }) => folder)].map((at) => [`${at}/.git/HEAD`, ""])),
+          {
+            "-C . ls-files -z --others --exclude-standard": found.map(({ path }) => `${path}\0`).join(""),
+            ...Object.fromEntries(repositories.map(({ folder, kind }) => [
+              `-C ${folder} rev-parse --verify --quiet HEAD`,
+              kind === "repository" ? `${id("b")}\n` : nothing
+            ]))
+          }
+        )
+        const refused = found.filter(({ kind }) => kind === "repository without a commit")
+        const left = refused.map(({ path }) => `:(top,exclude,literal)${path.replace(/\/$/, "")}`)
+        expect(input?.[0]).toBe(":/")
+        expect(new Set(input?.slice(1))).toStrictEqual(new Set(left))
+      }),
+    { fails: true }
+  )
 })

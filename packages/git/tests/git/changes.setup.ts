@@ -113,6 +113,12 @@ export const ask = (
 /** A commit ID, made of one repeated digit. */
 export const id = (digit: string) => digit.repeat(40)
 
+/** Any number of IDs that differ, each of SHA-1 or of the longer SHA-256. */
+export const Ids = Schema.Array(Schema.Union([
+  Schema.String.check(Schema.isPattern(/^[0-9a-f]{40}$/)),
+  Schema.String.check(Schema.isPattern(/^[0-9a-f]{64}$/))
+])).check(Schema.isUnique())
+
 /** The answer of a command that finds nothing. */
 export const nothing: Answer = { exitCode: 1 }
 

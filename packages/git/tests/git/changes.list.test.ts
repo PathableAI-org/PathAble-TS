@@ -44,16 +44,21 @@ it.effect.prop(
   { fails: true }
 )
 
-it.effect.fails("git.changes fails with UnreadableName, when a path is not valid UTF-8", () =>
-  Effect.gen(function*() {
-    const output = Buffer.concat([
-      Buffer.from(entry("M", "a")),
-      // The letter é, as another encoding writes it.
-      Buffer.from(entry("M", "caf\u00e9"), "latin1")
-    ])
-    const { method, reason } = yield* Effect.flip(list(output))
-    expect(method).toBe("changes")
-    expect(reason).toBeInstanceOf(UnreadableName)
-    // How the byte is shown is left open.
-    expect(reason).toMatchObject({ path: expect.stringContaining("caf") as string })
-  }))
+const Ascii = Schema.String.check(Schema.isPattern(/^[ -~]*$/))
+
+// One such byte between ASCII characters is how another encoding writes a letter such as é, and never valid UTF-8.
+it.effect.prop(
+  "git.changes fails with UnreadableName, when a path is not valid UTF-8",
+  { after: Ascii, before: Ascii, byte: Schema.Int.check(Schema.isBetween({ maximum: 0xff, minimum: 0x80 })) },
+  ({ after, before, byte }) =>
+    Effect.gen(function*() {
+      const name = `${before}${String.fromCharCode(byte)}${after}`
+      const output = Buffer.from(`${entry("M", "a")}${entry("M", name)}`, "latin1")
+      const { method, reason } = yield* Effect.flip(list(output))
+      expect(method).toBe("changes")
+      expect(reason).toBeInstanceOf(UnreadableName)
+      // How the byte is shown is left open.
+      expect(reason).toMatchObject({ path: expect.stringContaining(before) as string })
+    }),
+  { fails: true }
+)
