@@ -84,7 +84,10 @@ jobs:
   oldest-git:
     name: CI / Oldest Git
     runs-on: ubuntu-latest
-    container: node:26-bookworm
+    container:
+      image: node:26-bookworm
+      # Without an init process, a program that Git leaves behind never counts as ended, and `git.run` waits for it.
+      options: --init
     timeout-minutes: 15
     steps:
       - name: Check that Git is the oldest supported version
