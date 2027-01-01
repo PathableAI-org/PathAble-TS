@@ -4,7 +4,7 @@ What `@pathableai/git` will do. A ticked item is on `main`, and the changelog sa
 
 ## First release
 
-- [ ] **Run any command:** get text, lines or bytes back, with input, a time limit and the exit codes you allow.
+- [x] **Run any command:** get text or bytes back, with input, a time limit and the exit codes you allow.
 - [ ] **Find things:** the repository root, its Git folder, the commit or tree a name means, where two branches meet, and
       whether one commit contains another.
 - [ ] **Read at a commit:** a file's text or bytes, or that it is not there, and every file under a folder with its

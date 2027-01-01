@@ -1,6 +1,6 @@
 import { describe, expect, it } from "@effect/vitest"
 import { Effect, Schema } from "effect"
-import type { GitFailed } from "../../src/errors.js"
+import type { GitFailed } from "../../src/index.js"
 import { here, run, runWith, script } from "./setup.js"
 
 const ExitCode = Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 255 }))
@@ -21,11 +21,10 @@ describe("git.run gives Git its arguments", () => {
   it.effect.prop(
     "unchanged and in order, after those of the command setting",
     [Schema.Array(Schema.String.check(Schema.isPattern(/^[^\0\p{Surrogate}]*$/u)))],
-    ([args]) => expectUnchanged(args),
-    { fails: true }
+    ([args]) => expectUnchanged(args)
   )
 
-  it.effect.fails("through no shell", () =>
+  it.effect("through no shell", () =>
     expectUnchanged([
       "",
       " ",
@@ -54,8 +53,7 @@ describe("git.run gives Git its input", () => {
       Effect.gen(function*() {
         const { stdout } = yield* run(script("cat"), { stdin })
         expect([...stdout]).toStrictEqual([...stdin])
-      }),
-    { fails: true }
+      })
   )
 
   it.effect.prop(
@@ -65,16 +63,15 @@ describe("git.run gives Git its input", () => {
       Effect.gen(function*() {
         const { stdout } = yield* run(script("cat"), { stdin })
         expect([...stdout]).toStrictEqual([...Buffer.from(stdin)])
-      }),
-    { fails: true }
+      })
   )
 
-  it.effect.fails("as nothing, without waiting for any, when there is none", () =>
+  it.effect("as nothing, without waiting for any, when there is none", () =>
     Effect.gen(function*() {
       expect((yield* run(script("cat"))).text).toBe("")
     }))
 
-  it.effect.fails("and succeeds when Git ends without reading it", () =>
+  it.effect("and succeeds when Git ends without reading it", () =>
     Effect.gen(function*() {
       const { text } = yield* run(script("echo done"), { stdin: new Uint8Array(large) })
       expect(text).toBe("done\n")
@@ -90,15 +87,15 @@ describe("git.run returns", () => {
     Effect.gen(function*() {
       const output = yield* run(script("cat"), { stdin: Uint8Array.from(bytes) })
       expect(output.text).toBe(text)
-    }), { fails: true })
+    }))
 
-  it.effect.fails("what Git wrote to standard error, also when it succeeds", () =>
+  it.effect("what Git wrote to standard error, also when it succeeds", () =>
     Effect.gen(function*() {
       const { stderr, text } = yield* run(script("echo answer; echo message >&2"))
       expect({ stderr, text }).toStrictEqual({ stderr: "message\n", text: "answer\n" })
     }))
 
-  it.effect.fails("much standard error as the same text", () =>
+  it.effect("much standard error as the same text", () =>
     Effect.gen(function*() {
       // The mark takes three bytes, which makes the pieces that Git writes end in the middle of a character.
       const stdin = `\u{feff}${"é".repeat(large)}`
@@ -113,9 +110,9 @@ describe("git.run returns", () => {
     Effect.gen(function*() {
       const { stderr, stdout } = yield* run(script(text))
       expect([stdout.length, stderr.length]).toStrictEqual([large, large])
-    }), { fails: true })
+    }))
 
-  it.effect.fails("much output as the same text, while it still gives Git much input", () =>
+  it.effect("much output as the same text, while it still gives Git much input", () =>
     Effect.gen(function*() {
       // The first letter makes the pieces that Git writes end in the middle of a character.
       const stdin = `a${"é".repeat(large)}`
@@ -142,8 +139,7 @@ describe("git.run and the exit code", () => {
         )
         const failed = { _tag: "GitFailed", args, exitCode, stderr: "message\n" } satisfies Partial<GitFailed>
         expect(seen).toMatchObject(include ? { accepted: exitCode } : failed)
-      }),
-    { fails: true }
+      })
   )
 
   // Chosen by hand, because arbitrary codes meet these cases seldom.
@@ -155,7 +151,7 @@ describe("git.run and the exit code", () => {
     Effect.gen(function*() {
       const { reason } = yield* Effect.flip(run(ending(exitCode), { exitCodes }))
       expect(reason).toMatchObject({ _tag: "GitFailed", exitCode })
-    }), { fails: true })
+    }))
 
   it.effect.prop(
     "accepts only 0 by default",
@@ -167,7 +163,6 @@ describe("git.run and the exit code", () => {
           Effect.catchReason("GitError", "GitFailed", () => Effect.succeed(false))
         )
         expect(succeeded).toBe(exitCode === 0)
-      }),
-    { fails: true }
+      })
   )
 })

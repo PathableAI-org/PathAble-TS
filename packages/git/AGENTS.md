@@ -78,8 +78,8 @@ These add to [Tests](../../.agents/planning.md#tests) in the planning file.
 - Test each criterion through the exports, or for the executable also in memory through its `main`, against a real
   temporary repository and the `git` on `PATH`. Never test a parser against output typed in by hand.
 - The tests of the settings, in `src/settings.ts`, need neither a repository nor `git`, because they show only how settings
-  are combined. That a command or a method uses them is for its own tests to show. Until the package exports the
-  settings, their tests import that file.
+  are combined. That a command or a method uses them is for its own tests to show. They import that
+  file, because the package exports only part of it.
 - What the executable answers is tested in `tests/e2e/`, by the scenarios of one `.feature` file for each command, and of
   `failures.feature` for what goes wrong whatever the command. The files named `*-steps.ts` define every step once.
   Combine the steps there before you add one, and keep each `Given` to one action, so that the scenario shows the whole

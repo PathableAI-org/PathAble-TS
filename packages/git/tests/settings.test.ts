@@ -14,12 +14,12 @@ const example: Settings = {
 const defaults = { folder: undefined, command: ["git"], timeout: undefined, env: {} }
 
 describe("withSettings", () => {
-  it.effect.fails("overrides settings for the effect it is piped to", () =>
+  it.effect("overrides settings for the effect it is piped to", () =>
     Effect.gen(function*() {
       expect(yield* SettingsOverrides.pipe(withSettings(example))).toStrictEqual(example)
     }))
 
-  it.effect.fails("overrides settings for the effect it is called with", () =>
+  it.effect("overrides settings for the effect it is called with", () =>
     Effect.gen(function*() {
       expect(yield* withSettings(SettingsOverrides, example)).toStrictEqual(example)
     }))
@@ -32,9 +32,9 @@ describe("withSettings", () => {
       const inner = wrapped.pipe(withSettings({ folder: "/inner", env: { B: "2" } }), Effect.ignore)
       const seen = yield* Effect.andThen(inner, SettingsOverrides).pipe(withSettings({ env: { A: "1" } }))
       expect(seen).toStrictEqual({ env: { A: "1" } })
-    }), { fails: true })
+    }))
 
-  it.effect.fails("does not affect the base settings, or an effect that runs at the same time", () =>
+  it.effect("does not affect the base settings, or an effect that runs at the same time", () =>
     Effect.gen(function*() {
       const base = { env: { A: "1" } }
       const secondStarted = yield* Deferred.make<undefined>()
@@ -66,13 +66,13 @@ describe("withSettings", () => {
 })
 
 describe("currentSettings", () => {
-  it.effect.fails("gives the defaults when nothing is set", () =>
+  it.effect("gives the defaults when nothing is set", () =>
     Effect.gen(function*() {
       expect(yield* currentSettings({})).toStrictEqual(defaults)
     }))
 
   // The names in the test below are arbitrary, so its settings seldom share one.
-  it.effect.fails("gives a variable that several settings define from the innermost, which may remove it", () =>
+  it.effect("gives a variable that several settings define from the innermost, which may remove it", () =>
     Effect.gen(function*() {
       const { env } = yield* currentSettings({ env: { A: "base", B: "base", C: "base", D: "base" } }).pipe(
         withSettings({ env: { A: "inner", B: undefined } }),
@@ -103,8 +103,7 @@ describe("currentSettings", () => {
         }
       })
       return overrides.reduceRight((effect, override) => withSettings(effect, override), innermost)
-    },
-    { fails: true }
+    }
   )
 })
 
