@@ -103,10 +103,12 @@ const makeMachine = () => {
     })
   }
 
+  // No path below holds the version, so that a command that prints a path does not seem to report its version.
+
   /** Packs the built package as the given version, and returns the tarball's path. */
   const pack = async (version: string): Promise<string> => {
-    const copy = join(folder, `package-${version}`)
-    const tarball = join(folder, `${version}.tgz`)
+    const copy = mkdtempSync(join(folder, "package-"))
+    const tarball = `${copy}.tgz`
     const manifest = JSON.parse(readFileSync(join(packageFolder, "package.json"), "utf8")) as object
     cpSync(join(packageFolder, "dist"), join(copy, "dist"), { recursive: true })
     writeFileSync(join(copy, "package.json"), JSON.stringify({ ...manifest, devDependencies: {}, version }))
@@ -117,8 +119,7 @@ const makeMachine = () => {
 
   /** Creates an application whose `package.json` lists only the packed package, and returns its folder. */
   const createApplication = (name: string, tarball: string, scripts: Readonly<Record<string, string>>): string => {
-    const application = join(folder, name)
-    mkdirSync(application)
+    const application = mkdtempSync(join(folder, `${name}-`))
     const devDependencies = { "@pathableai/git": `file:${tarball}` }
     writeFileSync(join(application, "package.json"), JSON.stringify({ devDependencies, name, private: true, scripts }))
     return application
