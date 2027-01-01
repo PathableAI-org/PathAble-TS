@@ -13,6 +13,7 @@ it("git.changes takes each valid combination of options, and none that contradic
   expectTypeOf({ from, to }).toExtend<ChangesOptions>()
   expectTypeOf({ from, mergeBase: true, to }).toExtend<ChangesOptions>()
   expectTypeOf({ to }).not.toExtend<ChangesOptions>()
+  expectTypeOf({ to, uncommitted: true }).not.toExtend<ChangesOptions>()
   expectTypeOf({ mergeBase: true }).not.toExtend<ChangesOptions>()
   expectTypeOf({ mergeBase: true, uncommitted: true }).not.toExtend<ChangesOptions>()
   expectTypeOf({ from, to, uncommitted: true }).not.toExtend<ChangesOptions>()

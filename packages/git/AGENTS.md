@@ -75,8 +75,8 @@ Each requirement answers the ones that apply to it, as [Edge cases](../../.agent
 
 These add to [Tests](../../.agents/planning.md#tests) in the planning file.
 
-- Test the API and the executable against a real temporary repository and the `git` on `PATH`. The executable's tests may
-  also run its `main` in memory. Never test a parser against output typed in by hand.
+- Test `run` and the executable against a real temporary repository and the `git` on `PATH`. The executable's tests may
+  also run its `main` in memory.
 - The tests of the settings, in `src/settings.ts`, need neither a repository nor `git`, because they show only how settings
   are combined. That a command or a method uses them is for its own tests to show. They import that
   file, because the package exports only part of it.
@@ -95,13 +95,14 @@ These add to [Tests](../../.agents/planning.md#tests) in the planning file.
   repository or check its state, use them in the steps in place of `git`. Never use the function under test to create or
   check the repository of its own test, because one fault could then be wrong in both places and pass.
 - Every method of the service but `run` is built on `run`: `src/git/changes.ts` exports `makeChanges(run)`. `run` is its
-  only input, and the effect that the method returns may need `FileSystem` and `Path`. Test what a method answers against
-  a real repository. Use `testRun`, in `tests/git/test-run.ts`, for what real Git cannot easily show: a call that fails,
-  and a rule for every command, such as that a caller's text is never read as an option. State that rule, and never
-  compare the whole list of commands.
-- Generate the repository, and work out the expected answer from what was generated, never by asking `git`. Where Git's
-  own algorithm decides the answer, such as for renames, added lines and merges, build cases that have only one right
-  answer.
+  only input, and the effect that the method returns may need `FileSystem` and `Path`.
+- Test such a method with `testRun`, in `tests/git/test-run.ts`, and no repository: that it asks Git the right commands,
+  and what it makes of each answer and each failure. Answer only the right commands, so that any other one ends the test,
+  and leave their order and number open. Try each command on a real Git before you write its answer down. That the
+  commands together give the right result in a real repository is for the scenarios of the executable's command to show.
+- In a real repository, take the expected answer from how the test made the repository, never by asking `git`. Where
+  Git's own algorithm decides the answer, such as for renames, added lines and merges, build cases that have only one
+  right answer.
 - Generate file names with spaces, quotes, line breaks and non-ASCII characters.
 - Give `git` an empty home folder, then settings that would change its output if the package trusted them. Never let a
   test read a person's own settings.
