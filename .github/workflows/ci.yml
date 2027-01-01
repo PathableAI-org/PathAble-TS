@@ -40,16 +40,8 @@ jobs:
         run: pnpm lint
       - name: Typecheck
         run: pnpm typecheck
-      - name: Run the end-to-end tests
-        run: pnpm test --project "* scenarios"
-      # A pull request runs only the tests that its changes affect. The merge queue and `main` run all of them.
-      - name: Run the other tests
-        env:
-          BASE: ${{ github.event.pull_request.base.sha }}
-        # Vitest runs nothing, and passes, when Git cannot compare with the base, so that is checked first.
-        run: |
-          if [ -n "$BASE" ]; then git merge-base "$BASE" HEAD; fi
-          pnpm test --project "!* scenarios" ${BASE:+--changed "$BASE"}
+      - name: Test
+        uses: ./.github/actions/test
 
   # The packages' `engines` allow Node.js 24, and every other job runs the version in `.node-version`.
   node-24:
@@ -68,16 +60,46 @@ jobs:
           node-version: "24"
       - name: Build packages
         run: pnpm build
-      - name: Run the end-to-end tests
-        run: pnpm test --project "* scenarios"
-      # A pull request runs only the tests that its changes affect. The merge queue and `main` run all of them.
-      - name: Run the other tests
-        env:
-          BASE: ${{ github.event.pull_request.base.sha }}
-        # Vitest runs nothing, and passes, when Git cannot compare with the base, so that is checked first.
-        run: |
-          if [ -n "$BASE" ]; then git merge-base "$BASE" HEAD; fi
-          pnpm test --project "!* scenarios" ${BASE:+--changed "$BASE"}
+      - name: Test
+        uses: ./.github/actions/test
+
+  # The other jobs run the scenarios on Node.js with pnpm only.
+  environments:
+    name: CI / Environments
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Set up Node.js and install dependencies
+        uses: ./.github/actions/setup-node-pnpm
+      - name: Build packages
+        run: pnpm build
+      - name: Run the end-to-end scenarios on every runtime with every package manager
+        run: pnpm test:e2e --runtime all --manager all
+
+  # The other jobs use the runner's Git, which is the newest. Debian 12 has the oldest that a package supports.
+  oldest-git:
+    name: CI / Oldest Git
+    runs-on: ubuntu-latest
+    container: node:26-bookworm
+    timeout-minutes: 15
+    steps:
+      - name: Check that Git is the oldest supported version
+        run: git --version | grep -F "git version 2.39."
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Set up Node.js and install dependencies
+        uses: ./.github/actions/setup-node-pnpm
+      - name: Build packages
+        run: pnpm build
+      - name: Test
+        uses: ./.github/actions/test
 
   packages:
     name: CI / Packages
@@ -121,7 +143,7 @@ jobs:
   ci-result:
     name: CI result
     if: always()
-    needs: [quality, node-24, packages, fallow]
+    needs: [quality, node-24, environments, oldest-git, packages, fallow]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:

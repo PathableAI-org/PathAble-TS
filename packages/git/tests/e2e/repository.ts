@@ -1,5 +1,15 @@
-import { execFile, execFileSync } from "node:child_process"
-import { mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from "node:fs"
+import { execFileSync } from "node:child_process"
+import {
+  appendFileSync,
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  rmSync,
+  symlinkSync,
+  utimesSync,
+  writeFileSync
+} from "node:fs"
 import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
 
@@ -8,7 +18,7 @@ const root = mkdtempSync(join(tmpdir(), "e2e-"))
 const home = join(root, "home")
 mkdirSync(home)
 
-/** Everything a process gets. Of the person's own variables and settings, only the search path. */
+/** Everything that `git` gets. Of the person's own variables and settings, only the search path. */
 const environment = { GIT_CONFIG_NOSYSTEM: "1", HOME: home, LC_ALL: "C.UTF-8", PATH: process.env.PATH ?? "" }
 
 const someone = { date: "2026-01-01T00:00:00Z", email: "someone@example.com", name: "Someone" }
@@ -88,41 +98,20 @@ const editUnnoticed = (repository: Repository, name: string, content: string) =>
   utimesSync(join(repository.path, ".git/index"), time, time)
 }
 
+/**
+ * Makes the repository's folder an application too, with the package installed. Git does not see what that adds, so the
+ * state that the scenario describes stays as it is.
+ */
+const addApplication = (repository: Repository, application: string) => {
+  const modules = join(repository.path, "node_modules")
+  if (existsSync(modules)) return
+  symlinkSync(join(application, "node_modules"), modules)
+  copyFileSync(join(application, "package.json"), join(repository.path, "package.json"))
+  appendFileSync(join(repository.path, ".git/info/exclude"), "/node_modules\n/package.json\n")
+}
+
 const removeRepositories = () => {
   rmSync(root, { force: true, maxRetries: 5, recursive: true })
 }
 
-const parse = (text: string): unknown => {
-  try {
-    return JSON.parse(text)
-  } catch {
-    return `not JSON: ${text}`
-  }
-}
-
-/** The cause that a failure names, or all of a failure that names none. */
-const causeIn = (failure: unknown): unknown =>
-  typeof failure === "object" && failure !== null && "cause" in failure ? failure.cause : failure
-
-/**
- * Asks the installed executable, in a process of its own, which paths changed, and returns its answer or the cause of its
- * failure. It never throws, so that a scenario tagged `@fails` reaches its comparison.
- */
-const changes = (executable: string, repository: Repository, ...args: readonly string[]) =>
-  new Promise<object>((done) => {
-    const options = { cwd: repository.path, env: environment, timeout: 20_000 }
-    const child = execFile(
-      executable,
-      ["changes", "--json", ...args],
-      options,
-      (_error, stdout, stderr) => {
-        if (child.exitCode === 0) {
-          done({ answer: parse(stdout), succeeded: true })
-          return
-        }
-        done({ cause: causeIn(parse(stderr)), stdout, succeeded: false })
-      }
-    )
-  })
-
-export { changes, cloneNewest, createRepository, editUnnoticed, removeRepositories, type Repository }
+export { addApplication, cloneNewest, createRepository, editUnnoticed, removeRepositories, type Repository }

@@ -74,6 +74,10 @@ This section holds what is specific to this repository.
 - **Where tests live:** `packages/<name>/tests/`, in Vitest. Tests that install the packed package and run it from
   outside go in `packages/<name>/tests/e2e/`. They may be Gherkin scenarios, which Vitest runs through `quickpickle` as a
   project of its own in `vitest.config.ts`.
+- **Environment of a scenario:** the run decides the runtime and the package manager, and the `git` on `PATH`, so a
+  scenario names none of them. `pnpm test` uses Node.js and pnpm. `pnpm test:e2e` takes `--runtime`, `--manager` and
+  `--git <path>`, and the first two also take `all`. CI runs every pair. The tag `@only-npm` or `@only-deno` skips a
+  scenario elsewhere.
 - **Affected tests:** on a pull request, CI runs every project whose name ends in ` scenarios`, and from the others only the
   tests that the change affects (`--changed`). Vitest finds those through imports, so a test that runs the built package
   goes in a project with such a name. The merge queue runs every test.

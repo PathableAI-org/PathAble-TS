@@ -14,6 +14,7 @@ import {
 import { createRequire } from "node:module"
 import { tmpdir } from "node:os"
 import { delimiter, dirname, join, resolve } from "node:path"
+import { manager, type Runtime, runtime } from "./environment.js"
 
 /** What a caller sees of a command. */
 interface Result {
@@ -35,7 +36,7 @@ const onPath = (program: string): string => {
       return false
     }
   })
-  if (found === undefined) throw new Error(`The installed tests need ${program} on the PATH`)
+  if (found === undefined) throw new Error(`The end-to-end tests need ${program} on the PATH`)
   return realpathSync(found)
 }
 
@@ -43,16 +44,17 @@ const onPath = (program: string): string => {
  * The native program of each runtime. Bun and Deno come from inside their npm packages, because the commands those
  * packages install are scripts that may need Node.js.
  */
-const runtimes = {
+const runtimes: Readonly<Record<Runtime, string>> = {
   bun: join(dirname(require.resolve("bun/package.json")), "bin/bun.exe"),
   deno: join(dirname(require.resolve("deno/package.json")), "deno"),
   node: process.execPath
 }
 
-type Runtime = keyof typeof runtimes
-
-/** The scripts that pnpm installs for a package's executable call these, and one test calls `mkfifo`. */
-const shellPrograms = ["dirname", "mkfifo", "sed", "sh", "uname"]
+/**
+ * What a machine has besides the runtimes and npm. The scripts that pnpm installs for a package's executable call the
+ * shell's programs, and one step calls `mkfifo`.
+ */
+const programs = ["dirname", "git", "mkfifo", "pnpm", "sed", "sh", "uname"]
 
 /** Settings that some networks need to reach the npm registry. Commands get no other variable of the person's. */
 const networkSettings = Object.fromEntries(
@@ -74,15 +76,13 @@ const makeMachine = () => {
   }
 
   /**
-   * Creates the folder that is the whole PATH of a machine with one working runtime. The other two are there, and end
+   * Creates a folder that is the whole PATH of a command, with one working runtime. The other two are there, and end
    * with a failure when anything starts them, so a command that succeeds ran on the working one. npm needs Node.js for
    * itself, so it gets it by its full path.
    */
   const createPath = (working: Runtime): string => {
-    const bin = join(folder, `bin-${working}`)
-    mkdirSync(bin)
-    for (const program of shellPrograms) symlinkSync(onPath(program), join(bin, program))
-    symlinkSync(onPath("pnpm"), join(bin, "pnpm"))
+    const bin = mkdtempSync(join(folder, "bin-"))
+    for (const program of programs) symlinkSync(onPath(program), join(bin, program))
     addScript(bin, "npm", `exec "${runtimes.node}" "${onPath("npm")}" "$@"`)
     addScript(bin, "npx", `exec "${runtimes.node}" "${onPath("npx")}" "$@"`)
     for (const [name, program] of Object.entries(runtimes)) {
@@ -91,17 +91,31 @@ const makeMachine = () => {
     }
     return bin
   }
-  const paths = { bun: createPath("bun"), deno: createPath("deno"), node: createPath("node") }
 
-  /** Runs a shell command in `cwd`, on a machine where only `runtime` works. */
-  const run = (cwd: string, runtime: Runtime, command: string): Promise<Result> => {
-    const env = { ...networkSettings, HOME: home, PATH: paths[runtime] }
+  const runWith = (path: string, cwd: string, command: string): Promise<Result> => {
+    const env = {
+      ...networkSettings,
+      GIT_CONFIG_NOSYSTEM: "1",
+      HOME: home,
+      LC_ALL: "C.UTF-8",
+      PATH: path,
+      // Otherwise `pnpm exec` installs again in a repository that links to an application's `node_modules`.
+      pnpm_config_verify_deps_before_run: "false"
+    }
     return new Promise((done) => {
       const child = execFile("/bin/sh", ["-c", command], { cwd, env, timeout: 60_000 }, (_error, stdout, stderr) => {
         done({ status: child.exitCode, stderr, stdout })
       })
     })
   }
+
+  const path = createPath(runtime)
+  /** Runs a shell command in `cwd`, where only this run's runtime works. */
+  const run = (cwd: string, command: string) => runWith(path, cwd, command)
+
+  const installPath = createPath("node")
+  /** Installs what an application lists. The package manager gets Node.js for that, whatever the run's runtime is. */
+  const install = (application: string) => runWith(installPath, application, `${manager} install`)
 
   // No path below holds the version, so that a command that prints a path does not seem to report its version.
 
@@ -112,16 +126,17 @@ const makeMachine = () => {
     const manifest = JSON.parse(readFileSync(join(packageFolder, "package.json"), "utf8")) as object
     cpSync(join(packageFolder, "dist"), join(copy, "dist"), { recursive: true })
     writeFileSync(join(copy, "package.json"), JSON.stringify({ ...manifest, devDependencies: {}, version }))
-    const packed = await run(copy, "node", `pnpm pack --out ${tarball}`)
+    const packed = await runWith(installPath, copy, `pnpm pack --out ${tarball}`)
     if (packed.status !== 0) throw new Error(`pnpm pack failed: ${packed.stdout}${packed.stderr}`)
     return tarball
   }
 
   /** Creates an application whose `package.json` lists only the packed package, and returns its folder. */
-  const createApplication = (name: string, tarball: string, scripts: Readonly<Record<string, string>>): string => {
-    const application = mkdtempSync(join(folder, `${name}-`))
+  const createApplication = (tarball: string, scripts: Readonly<Record<string, string>>): string => {
+    const application = mkdtempSync(join(folder, "application-"))
     const devDependencies = { "@pathableai/git": `file:${tarball}` }
-    writeFileSync(join(application, "package.json"), JSON.stringify({ devDependencies, name, private: true, scripts }))
+    const manifest = { devDependencies, name: "application", private: true, scripts }
+    writeFileSync(join(application, "package.json"), JSON.stringify(manifest))
     return application
   }
 
@@ -129,7 +144,7 @@ const makeMachine = () => {
     rmSync(folder, { force: true, maxRetries: 5, recursive: true })
   }
 
-  return { createApplication, pack, remove, run }
+  return { createApplication, install, pack, remove, run }
 }
 
-export { makeMachine, type Result, type Runtime }
+export { makeMachine, type Result }
