@@ -94,6 +94,9 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
+      # In a container, another user owns the checkout, and Git refuses to read it.
+      - name: Let Git read the repository
+        run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
       - name: Set up Node.js and install dependencies
         uses: ./.github/actions/setup-node-pnpm
       - name: Build packages
