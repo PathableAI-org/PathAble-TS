@@ -40,6 +40,11 @@ export const SettingsOverrides = Context.Reference<Settings>("@pathableai/git/Se
   defaultValue: () => ({})
 })
 
+const merge = (outer: Settings, inner: Settings): Settings => {
+  const env = outer.env === undefined && inner.env === undefined ? {} : { env: { ...outer.env, ...inner.env } }
+  return { ...outer, ...inner, ...env }
+}
+
 /**
  * Overrides settings for the effect it wraps, and for nothing else. The innermost override wins, field by field. The
  * variables in `env` are merged by name.
@@ -49,10 +54,13 @@ export const withSettings: {
   <A, E, R>(self: Effect.Effect<A, E, R>, settings: Settings): Effect.Effect<A, E, R>
 } = dual(
   2,
-  <A, E, R>(_self: Effect.Effect<A, E, R>, _settings: Settings): Effect.Effect<A, E, R> =>
-    Effect.die(new Error("withSettings is not implemented"))
+  <A, E, R>(self: Effect.Effect<A, E, R>, settings: Settings): Effect.Effect<A, E, R> =>
+    Effect.updateService(self, SettingsOverrides, (outer) => merge(outer, settings))
 )
 
 /** The settings to start Git with now: the {@link SettingsOverrides} over `base`, which holds the program's own settings. */
-export const currentSettings = (_base: Settings): Effect.Effect<FullSettings> =>
-  Effect.die(new Error("currentSettings is not implemented"))
+export const currentSettings = (base: Settings): Effect.Effect<FullSettings> =>
+  Effect.map(SettingsOverrides, (overrides) => {
+    const { command = ["git"], env = {}, folder, timeout } = merge(base, overrides)
+    return { command, env, folder, timeout }
+  })

@@ -41,18 +41,17 @@ describe("git.run takes from the settings", () => {
     ({ args, expected, settings, using }) =>
       Effect.gen(function*() {
         expect((yield* using(settings, args)).text).toBe(`${expected}\n`)
-      }),
-    { fails: true }
+      })
   )
 
-  it.effect.fails("those of Git.layer that withSettings does not override", () =>
+  it.effect("those of Git.layer that withSettings does not override", () =>
     Effect.gen(function*() {
       const base = { env: { FIRST: "layer", SECOND: "layer" }, folder: here }
       const { text } = yield* runOverriding({ env: { SECOND: "call" } }, script("echo $FIRST $SECOND $(pwd)"), base)
       expect(text).toBe(`layer call ${here}\n`)
     }))
 
-  it.effect.fails("the variables to remove from those it inherits", () =>
+  it.effect("the variables to remove from those it inherits", () =>
     Effect.gen(function*() {
       const answer = runWith({ env: { EXAMPLE: undefined } }, script("echo ${EXAMPLE-removed}"))
       expect((yield* inherited({ env: { EXAMPLE: "inherited" } }, answer)).text).toBe("removed\n")
@@ -116,11 +115,10 @@ describe("git.run and the variables that tell Git where a repository is", () => 
         const env = { [location.variable]: location.value }
         const { text } = yield* inherited({ env }, runWith({ folder: here }, location.args))
         expect(text).toBe(`${location.here}\n`)
-      }),
-    { fails: true }
+      })
   )
 
-  it.effect.fails("ignores an inherited GIT_DIR when only withSettings names a folder", () =>
+  it.effect("ignores an inherited GIT_DIR when only withSettings names a folder", () =>
     Effect.gen(function*() {
       const answer = runOverriding({ folder: here }, ["rev-parse", "--git-dir"])
       expect((yield* inherited({ env: { GIT_DIR: git } }, answer)).text).toBe(".git\n")
@@ -133,8 +131,7 @@ describe("git.run and the variables that tell Git where a repository is", () => 
         const env = { [location.variable]: location.value }
         const { text } = yield* inherited({ cwd: here, env }, runWith(undefined, location.args))
         expect(text).toBe(`${location.there}\n`)
-      }),
-    { fails: true }
+      })
   )
 
   it.effect.each(locations)(
@@ -144,8 +141,7 @@ describe("git.run and the variables that tell Git where a repository is", () => 
         const env = { [location.variable]: location.value }
         const { text } = yield* runWith({ env, folder: here }, location.args)
         expect(text).toBe(`${location.there}\n`)
-      }),
-    { fails: true }
+      })
   )
 
   it.effect.each([
@@ -156,7 +152,7 @@ describe("git.run and the variables that tell Git where a repository is", () => 
     Effect.gen(function*() {
       const { text } = yield* inherited({ env }, run(["config", "example.key"]))
       expect(text).toBe("from the environment\n")
-    }), { fails: true })
+    }))
 })
 
 describe("git.run leaves in effect", () => {
@@ -179,8 +175,7 @@ describe("git.run leaves in effect", () => {
         const env = variables(path)
         const seen = yield* Effect.forEach(names, (name) => inherited({ env }, run(["config", name])))
         expect(seen.map(({ text }) => text)).toStrictEqual(names.map(() => `${String(value)}\n`))
-      }),
-    { fails: true }
+      })
   )
 })
 
@@ -215,8 +210,7 @@ describe("git.run makes Git", () => {
         utimesSync(join(path, "file"), 0, 0)
         yield* inherited({ cwd: path, env: contrary }, runWith(settings(path), ["status"]))
         expect(readFileSync(index).equals(before)).toBe(true)
-      }),
-    { fails: true }
+      })
   )
 
   it.effect.each(circumstances)(
@@ -231,8 +225,7 @@ describe("git.run makes Git", () => {
           _tag: "GitFailed",
           stderr: expect.stringContaining("terminal prompts disabled") as unknown
         })
-      }),
-    { fails: true }
+      })
   )
 
   // The machine may not have Git's translations, so this looks at the language that Git is asked for. No locale, C and
@@ -245,7 +238,6 @@ describe("git.run makes Git", () => {
         expect((yield* inherited({ cwd: here, env: contrary }, answer)).text).toMatch(
           /^(?:(?:C|POSIX|) .*|(?:C\.(?:UTF-8|utf8)|en\S*) (?:en\S*)?)\n$/
         )
-      }),
-    { fails: true }
+      })
   )
 })

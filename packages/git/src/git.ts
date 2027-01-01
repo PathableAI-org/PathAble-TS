@@ -39,7 +39,7 @@ export class Git extends Context.Service<Git, {
    * Fails with any of the reasons `RepositoryNotFound`, `GitNotStarted`, `GitTimedOut` and `GitFailed`.
    */
   readonly run: (args: readonly string[], options?: RunOptions) => Effect.Effect<GitOutput, GitError>
-}>()("Git") {
+}>()("@pathableai/git/Git") {
   /** The service, with the settings of the whole program. `withSettings` overrides them for one effect. */
   static readonly layer = (
     settings: Settings = {}
