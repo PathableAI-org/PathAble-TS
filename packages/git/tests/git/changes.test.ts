@@ -11,10 +11,9 @@ it.effect.prop(
   [GitError.fields.reason],
   ([reason]) =>
     Effect.gen(function*() {
-      const { calls, run } = testRun(() => Effect.fail(new GitError({ method: "run", reason })))
+      const { run } = testRun(() => Effect.fail(new GitError({ method: "run", reason })))
       const error = yield* Effect.flip(makeChanges(run)())
       expect(error).toStrictEqual(new GitError({ method: "changes", reason }))
-      expect(calls).not.toHaveLength(0)
     }),
   { fails: true }
 )

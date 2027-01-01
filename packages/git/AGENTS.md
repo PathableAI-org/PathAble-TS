@@ -96,7 +96,7 @@ These add to [Tests](../../.agents/planning.md#tests) in the planning file.
 - Generate file names with spaces, quotes, line breaks and non-ASCII characters.
 - Give `git` an empty home folder, then settings that would change its output if the package trusted them. Never let a
   test read a person's own settings.
-- Produce failures for real: a `PATH` without `git` for a missing one, or with a script named `git` that sleeps for a
+- Produce the failures of `run` and of the executable for real: a `PATH` without `git` for a missing one, or with a script named `git` that sleeps for a
   time-out.
 - Run on two versions: the oldest that the package supports, which is 2.39.5, and the current one. Raise the oldest when
   the Linux distribution that ships it, Debian 12, reaches its end of life.
