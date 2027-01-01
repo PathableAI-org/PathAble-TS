@@ -3,8 +3,8 @@
 Ask questions about a Git repository, from an [Effect](https://effect.website) v4 program or from the command line: which
 files changed, what a file held at a commit, and what state the checkout is in.
 
-**Status:** early. The package has only the executable, `pathable-git`, which answers no question about a repository yet.
-`pathable-git version` and `pathable-git --version` print its version.
+**Status:** early. An Effect program can [run any Git command](#run-git-from-a-program). The executable, `pathable-git`,
+answers no question about a repository yet: `pathable-git version` and `pathable-git --version` print its version.
 [How it works](#how-it-works) describes the first full release, and [ROADMAP.md](ROADMAP.md) lists what it will do.
 
 ## Who it is for
@@ -31,6 +31,42 @@ directly, start it through your package manager:
 - With npm, the quotes and `-c` matter: `npx bun …` downloads Bun instead of using yours.
 - The command ends with a non-zero exit status when it cannot answer or cannot write its whole answer, and writes the reason to standard error.
 
+## Run Git from a program
+
+Add `effect` and the Effect platform package for your runtime, such as `@effect/platform-node`. The `Git` service then
+runs the `git` on your path:
+
+```ts
+import { NodeRuntime, NodeServices } from "@effect/platform-node"
+import { Git, withSettings } from "@pathableai/git"
+import { Console, Effect, Layer } from "effect"
+
+const program = Effect.gen(function*() {
+  const git = yield* Git
+  const head = yield* git.run(["rev-parse", "HEAD"])
+  yield* Console.log(head.text.trim())
+
+  // Exit code 1 means that the setting is not there.
+  const name = yield* git.run(["config", "user.name"], { exitCodes: [0, 1] }).pipe(
+    withSettings({ timeout: "5 seconds" })
+  )
+  yield* Console.log(name.exitCode === 0 ? name.text.trim() : "no name set")
+}).pipe(
+  Effect.catchReason("GitError", "RepositoryNotFound", ({ folder }) => Console.log(`${folder} has no repository`))
+)
+
+const layer = Git.layer({ folder: "." }).pipe(Layer.provide(NodeServices.layer))
+
+NodeRuntime.runMain(program.pipe(Effect.provide(layer)))
+```
+
+- `run` returns `stdout` as bytes, the same as `text`, `stderr` and the `exitCode`. It also takes `stdin`.
+- `Git.layer` takes the settings of the whole program: the `folder`, the Git `command`, a `timeout` and changes to `env`.
+  `withSettings` overrides them for one effect.
+- Every failure is a `GitError`. Its `reason` is `RepositoryNotFound`, `GitNotStarted`, `GitTimedOut` or `GitFailed`, and
+  `Effect.catchReason` handles one of them.
+- `run` passes on any command, also one that changes the repository or contacts a remote.
+
 ## How it works
 
 - **It runs the installed `git`.** Answers match what you see in your terminal, and there is no native module to build.
@@ -49,7 +85,7 @@ directly, start it through your package manager:
 
 ## What it leaves out
 
-- Fetching, pushing, committing and managing branches or stashes.
+- Methods for fetching, pushing, committing and managing branches or stashes. `run` can start those commands.
 - The APIs of hosting services such as GitHub.
 - Deciding what a change means. Your program matches paths and chooses what to run.
 

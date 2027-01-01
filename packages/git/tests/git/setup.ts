@@ -5,8 +5,7 @@ import { execFileSync } from "node:child_process"
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { Git, type RunOptions } from "../../src/git.js"
-import { type Settings, withSettings } from "../../src/settings.js"
+import { Git, type RunOptions, type Settings, withSettings } from "../../src/index.js"
 
 /** Outside this checkout, so that no command in a test can reach the repository that holds this package. */
 const root = realpathSync(mkdtempSync(join(tmpdir(), "run-")))

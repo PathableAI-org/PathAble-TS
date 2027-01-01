@@ -4,8 +4,7 @@ import { TestClock } from "effect/testing"
 import { execFileSync } from "node:child_process"
 import { closeSync, constants, openSync, writeSync } from "node:fs"
 import { join } from "node:path"
-import { GitError, GitTimedOut } from "../../src/errors.js"
-import type { GitOutput } from "../../src/git.js"
+import { GitError, type GitOutput, GitTimedOut } from "../../src/index.js"
 import { folder, runWith, ways } from "./setup.js"
 
 /**
@@ -53,11 +52,10 @@ describe("git.run and the time limit", () => {
               new GitError({ method: "run", reason: new GitTimedOut({ timeout: Duration.seconds(30) }) })
             )
           })
-      ),
-    { fails: true }
+      )
   )
 
-  it.effect.fails("waits as long as Git takes when there is no limit", () =>
+  it.effect("waits as long as Git takes when there is no limit", () =>
     Effect.gen(function*() {
       const fiber = yield* whileGitWaits(
         "no-limit",
@@ -99,7 +97,7 @@ describe("git.run stops Git", () => {
           yield* Fiber.await(fiber)
           yield* expectNoReader(pipe)
         }).pipe(TestClock.withLive)
-    ), { fails: true })
+    ))
 
   it.effect.each(ends)("by force 5 seconds after asking, $when", ({ end, settings, when }) =>
     whileGitWaits(
@@ -117,5 +115,5 @@ describe("git.run stops Git", () => {
           expect(Duration.toSeconds(waited)).toBeLessThan(8)
           yield* expectNoReader(pipe)
         }).pipe(TestClock.withLive)
-    ), { fails: true, timeout: 20_000 })
+    ), { timeout: 20_000 })
 })

@@ -1,10 +1,14 @@
-import { Schema } from "effect"
+import { Duration, Schema } from "effect"
 
 /** The folder does not exist, or Git finds no repository from it. */
 export class RepositoryNotFound extends Schema.TaggedError<RepositoryNotFound>()("RepositoryNotFound", {
   /** The folder that Git was to start in, as an absolute path when it is the current one. */
   folder: Schema.String
-}) {}
+}) {
+  override get message(): string {
+    return `No Git repository found at ${this.folder}`
+  }
+}
 
 /** The folder exists, and the Git program does not start. */
 export class GitNotStarted extends Schema.TaggedError<GitNotStarted>()("GitNotStarted", {
@@ -12,13 +16,21 @@ export class GitNotStarted extends Schema.TaggedError<GitNotStarted>()("GitNotSt
   program: Schema.String,
   /** Why it did not start. */
   cause: Schema.Defect()
-}) {}
+}) {
+  override get message(): string {
+    return `Could not start ${this.program}`
+  }
+}
 
 /** The time limit passed, and Git was stopped. */
 export class GitTimedOut extends Schema.TaggedError<GitTimedOut>()("GitTimedOut", {
   /** The time limit. */
   timeout: Schema.Duration
-}) {}
+}) {
+  override get message(): string {
+    return `Git did not finish within ${Duration.format(this.timeout)}`
+  }
+}
 
 /** Git ran and failed, in a way that no other reason describes. */
 export class GitFailed extends Schema.TaggedError<GitFailed>()("GitFailed", {
@@ -30,7 +42,15 @@ export class GitFailed extends Schema.TaggedError<GitFailed>()("GitFailed", {
   stderr: Schema.String,
   /** The underlying error, when it was not Git that reported the failure. */
   cause: Schema.optional(Schema.Defect())
-}) {}
+}) {
+  override get message(): string {
+    const how = this.exitCode === undefined
+      ? "stopped before it finished"
+      : `failed with exit code ${String(this.exitCode)}`
+    const said = this.stderr.trim()
+    return said === "" ? `Git ${how}` : `Git ${how}: ${said}`
+  }
+}
 
 /** Why a method of the `Git` service failed. */
 const GitErrorReason = Schema.Union([RepositoryNotFound, GitNotStarted, GitTimedOut, GitFailed])
