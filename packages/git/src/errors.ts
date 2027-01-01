@@ -52,6 +52,38 @@ export class GitFailed extends Schema.TaggedError<GitFailed>()("GitFailed", {
   }
 }
 
+/** The name of a commit, or `HEAD`, does not lead to exactly one commit. */
+export class CommitNotFound extends Schema.TaggedError<CommitNotFound>()("CommitNotFound", {
+  /** The name as the caller wrote it, or `HEAD`. */
+  name: Schema.String
+}) {}
+
+/** The method needs a branch point, and the two commits have none. */
+export class NoSharedHistory extends Schema.TaggedError<NoSharedHistory>()("NoSharedHistory", {
+  /** The full IDs of the two commits, the one compared from first. */
+  commits: Schema.Tuple([Schema.String, Schema.String])
+}) {}
+
+/** The method needs one branch point, and the two commits have several. */
+export class SeveralBranchPoints extends Schema.TaggedError<SeveralBranchPoints>()("SeveralBranchPoints", {
+  /** The full IDs of the two commits, the one compared from first. */
+  commits: Schema.Tuple([Schema.String, Schema.String]),
+  /** The full IDs of the branch points, in no particular order. */
+  branchPoints: Schema.Array(Schema.String)
+}) {}
+
+/** The repository lacks a commit that the answer depends on, as a clone of only the newest commits does. */
+export class IncompleteHistory extends Schema.TaggedError<IncompleteHistory>()("IncompleteHistory", {}) {}
+
+/** The repository lacks a folder or a file that the answer depends on, as a partial clone does. */
+export class MissingContents extends Schema.TaggedError<MissingContents>()("MissingContents", {}) {}
+
+/** A path in the answer is not valid UTF-8. */
+export class UnreadableName extends Schema.TaggedError<UnreadableName>()("UnreadableName", {
+  /** A readable form of the path. */
+  path: Schema.String
+}) {}
+
 /** Why a method of the `Git` service failed. */
 const GitErrorReason = Schema.Union([RepositoryNotFound, GitNotStarted, GitTimedOut, GitFailed])
 

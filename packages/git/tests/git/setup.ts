@@ -23,12 +23,14 @@ const here = folder("here")
 /** Another repository, for what must not be asked by mistake. */
 const there = folder("there")
 
-/** Runs Git without the package. */
-const git = (path: string, ...args: readonly string[]) =>
-  execFileSync("git", ["-c", "user.name=Someone", "-c", "user.email=someone@example.com", ...args], {
-    cwd: path,
-    stdio: "pipe"
-  })
+const identity = ["-c", "user.name=Someone", "-c", "user.email=someone@example.com"]
+
+/** Runs Git without the package, gives it `input` to read and returns what it writes. */
+const gitWith = (input: string, path: string, ...args: readonly string[]) =>
+  execFileSync("git", [...identity, ...args], { cwd: path, encoding: "utf8", input, stdio: "pipe" })
+
+/** Runs Git without the package, and returns what it writes. */
+const git = (path: string, ...args: readonly string[]) => gitWith("", path, ...args)
 
 /** Creates a repository with one commit. */
 const createRepository = (path: string) => {
@@ -119,6 +121,8 @@ export {
   call,
   createRepository,
   folder,
+  git,
+  gitWith,
   here,
   inherited,
   layer,

@@ -75,8 +75,8 @@ Each requirement answers the ones that apply to it, as [Edge cases](../../.agent
 
 These add to [Tests](../../.agents/planning.md#tests) in the planning file.
 
-- Test each criterion through the exports, or for the executable also in memory through its `main`, against a real
-  temporary repository and the `git` on `PATH`. Never test a parser against output typed in by hand.
+- Test the API and the executable against a real temporary repository and the `git` on `PATH`. The executable's tests may
+  also run its `main` in memory. Never test a parser against output typed in by hand.
 - The tests of the settings, in `src/settings.ts`, need neither a repository nor `git`, because they show only how settings
   are combined. That a command or a method uses them is for its own tests to show. They import that
   file, because the package exports only part of it.
@@ -94,10 +94,11 @@ These add to [Tests](../../.agents/planning.md#tests) in the planning file.
 - Each scenario of a repository command creates its own repository. As the package gains functions that can create a
   repository or check its state, use them in the steps in place of `git`. Never use the function under test to create or
   check the repository of its own test, because one fault could then be wrong in both places and pass.
-- Every method of the service but `run` is built on `run`: `src/git/changes.ts` exports `makeChanges(run)`. Test what a
-  method answers against a real repository. Use `testRun`, in `tests/git/test-run.ts`, for what real Git cannot easily
-  show: a call that fails, and a rule for every command, such as that a caller's text is never read as an option. State
-  that rule, and never compare the whole list of commands.
+- Every method of the service but `run` is built on `run`: `src/git/changes.ts` exports `makeChanges(run)`. `run` is its
+  only input, and the effect that the method returns may need `FileSystem` and `Path`. Test what a method answers against
+  a real repository. Use `testRun`, in `tests/git/test-run.ts`, for what real Git cannot easily show: a call that fails,
+  and a rule for every command, such as that a caller's text is never read as an option. State that rule, and never
+  compare the whole list of commands.
 - Generate the repository, and work out the expected answer from what was generated, never by asking `git`. Where Git's
   own algorithm decides the answer, such as for renames, added lines and merges, build cases that have only one right
   answer.
