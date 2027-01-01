@@ -1,9 +1,7 @@
 import { execFile, execFileSync } from "node:child_process"
 import { mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
-import { dirname, join, resolve } from "node:path"
-
-const executable = resolve(import.meta.dirname, "../../dist/cli.js")
+import { dirname, join } from "node:path"
 
 /** Outside this checkout, so that no command in a test can reach the repository that holds this package. */
 const root = mkdtempSync(join(tmpdir(), "e2e-"))
@@ -107,15 +105,15 @@ const causeIn = (failure: unknown): unknown =>
   typeof failure === "object" && failure !== null && "cause" in failure ? failure.cause : failure
 
 /**
- * Asks the built executable, in a process of its own, which paths changed, and returns its answer or the cause of its
+ * Asks the installed executable, in a process of its own, which paths changed, and returns its answer or the cause of its
  * failure. It never throws, so that a scenario tagged `@fails` reaches its comparison.
  */
-const changes = (repository: Repository, ...args: readonly string[]) =>
+const changes = (executable: string, repository: Repository, ...args: readonly string[]) =>
   new Promise<object>((done) => {
     const options = { cwd: repository.path, env: environment, timeout: 20_000 }
     const child = execFile(
-      process.execPath,
-      [executable, "changes", "--json", ...args],
+      executable,
+      ["changes", "--json", ...args],
       options,
       (_error, stdout, stderr) => {
         if (child.exitCode === 0) {

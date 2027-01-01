@@ -1,34 +1,9 @@
-import { After, AfterAll, type DataTable, Given, QuickPickleWorld, setWorldConstructor, Then, When } from "quickpickle"
+import { join } from "node:path"
+import { After, AfterAll, type DataTable, Given, Then, When } from "quickpickle"
 import { expect } from "vitest"
-import {
-  changes,
-  cloneNewest,
-  createRepository,
-  editUnnoticed,
-  removeRepositories,
-  type Repository
-} from "./repository.js"
-
-/** What the steps of one scenario share. */
-class World extends QuickPickleWorld {
-  /** The number of commits so far that changed a file, so that each gives it content it never had. */
-  changesCommitted = 0
-  /** Whether a `Then` step compared an outcome. */
-  compared = false
-  outcome: object = {}
-  #repository: Repository | undefined
-
-  get repository(): Repository {
-    if (this.#repository === undefined) throw new Error("The scenario has no repository yet")
-    return this.#repository
-  }
-
-  set repository(repository: Repository) {
-    this.#repository = repository
-  }
-}
-
-setWorldConstructor(World)
+import { install, removeApplications } from "./applications.js"
+import { changes, cloneNewest, createRepository, editUnnoticed, removeRepositories } from "./repository.js"
+import type { World } from "./world.js"
 
 /** What every added file holds, so that a deleted and an added file look like a file that moved. */
 const added = "new"
@@ -126,7 +101,8 @@ Given("a clone with only the newest {int} commit(s) of each branch", (world: Wor
 const run = async (world: World, line: string) => {
   const [command, ...args] = line.split(" ").filter((word) => word !== "")
   if (command !== "changes") throw new Error(`No step runs the command: ${line}`)
-  world.outcome = await changes(world.repository, ...args)
+  const { folder } = await install("pnpm", "7.3.1")
+  world.outcome = await changes(join(folder, "node_modules/.bin/pathable-git"), world.repository, ...args)
 }
 
 When("I run {string}", run)
@@ -162,13 +138,14 @@ Then("it fails with the cause {string}", (world: World, cause: string) => {
 // In a scenario tagged `@fails`, a step that breaks or that nothing defines would look like the expected failure.
 const unfinished: string[] = []
 
-After((world: World) => {
+After("@fails", (world: World) => {
   if (!world.compared) unfinished.push(`${world.info.scenario}: ${world.info.errors.map(String).join(", ")}`)
   return Promise.resolve()
 })
 
 AfterAll(() => {
   removeRepositories()
+  removeApplications()
   if (unfinished.length > 0) throw new Error(`These never compared an outcome:\n${unfinished.join("\n")}`)
   return Promise.resolve()
 })
