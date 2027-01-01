@@ -66,24 +66,42 @@ export const makeRun = Effect.fnUntraced(function*(base: Settings) {
     return yield* new GitNotStarted({ cause, program })
   })
 
-  return Effect.fnUntraced(
-    function*(args: readonly string[], { exitCodes = [0], stdin }: RunOptions = {}) {
-      const settings = yield* currentSettings(base)
-      const { folder, timeout } = settings
-      const ended = spawner.spawn(toCommand(args, stdin, settings)).pipe(
-        Effect.catch((cause) => notStarted(cause, settings)),
-        Effect.flatMap((handle) => collect(handle, args)),
-        Effect.scoped
+  const start = (args: readonly string[], stdin: RunOptions["stdin"], settings: FullSettings) =>
+    spawner.spawn(toCommand(args, stdin, settings)).pipe(
+      Effect.catch((cause) => notStarted(cause, settings)),
+      Effect.flatMap((handle) => collect(handle, args)),
+      Effect.scoped
+    )
+
+  /** Git reports a submodule or a remote that is gone in the words it uses for the folder, so this asks it again. */
+  const lacksRepository = (stderr: string, settings: FullSettings) =>
+    /not a git repository/i.test(stderr)
+      ? start(["rev-parse", "--git-dir"], undefined, settings).pipe(
+        Effect.map(({ exitCode }) => exitCode !== 0),
+        Effect.orElseSucceed(() => false)
       )
-      const output: GitOutput = yield* timeout === undefined ? ended : Effect.timeoutOrElse(ended, {
+      : Effect.succeed(false)
+
+  const answer = Effect.fnUntraced(
+    function*(args: readonly string[], { exitCodes = [0], stdin }: RunOptions, settings: FullSettings) {
+      const output: GitOutput = yield* start(args, stdin, settings)
+      const { exitCode, stderr } = output
+      if (exitCodes.includes(exitCode)) return output
+      return yield* (yield* lacksRepository(stderr, settings))
+        ? new RepositoryNotFound({ folder: settings.folder ?? path.resolve() })
+        : new GitFailed({ args, exitCode, stderr })
+    }
+  )
+
+  return Effect.fnUntraced(
+    function*(args: readonly string[], options: RunOptions = {}) {
+      const settings = yield* currentSettings(base)
+      const { timeout } = settings
+      const answered = answer(args, options, settings)
+      return yield* timeout === undefined ? answered : Effect.timeoutOrElse(answered, {
         duration: timeout,
         orElse: () => Effect.fail(new GitTimedOut({ timeout: Duration.fromInputUnsafe(timeout) }))
       })
-      if (exitCodes.includes(output.exitCode)) return output
-      const { exitCode, stderr } = output
-      return yield* /not a git repository/i.test(stderr)
-        ? new RepositoryNotFound({ folder: folder ?? path.resolve() })
-        : new GitFailed({ args, exitCode, stderr })
     },
     Effect.mapError((reason) => new GitError({ method: "run", reason }))
   )

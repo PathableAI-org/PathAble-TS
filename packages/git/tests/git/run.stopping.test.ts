@@ -5,21 +5,21 @@ import { execFileSync } from "node:child_process"
 import { closeSync, constants, openSync, writeSync } from "node:fs"
 import { join } from "node:path"
 import { GitError, type GitOutput, GitTimedOut } from "../../src/index.js"
-import { folder, runWith, ways } from "./setup.js"
+import { call, folder, layer, runWith, ways } from "./setup.js"
 
 /**
  * Starts a `run` whose Git reads a pipe that stays empty, waits until Git has opened the pipe, and gives the effect the
  * call and the end of the pipe to write to. That Git never ends by itself.
  */
-const whileGitWaits = <A, E>(
+const whileGitWaits = <A, E, R>(
   name: string,
-  call: (args: readonly string[]) => Effect.Effect<GitOutput, GitError>,
+  start: (args: readonly string[]) => Effect.Effect<GitOutput, GitError, R>,
   use: (fiber: Fiber.Fiber<GitOutput, GitError>, pipe: number) => Effect.Effect<A, E>
 ) =>
   Effect.gen(function*() {
     const path = join(folder(name), "pipe")
     execFileSync("mkfifo", [path])
-    const fiber = yield* Effect.forkChild(call(["hash-object", "--no-filters", path]))
+    const fiber = yield* Effect.forkChild(start(["hash-object", "--no-filters", path]))
     // Opening without waiting fails as long as nobody reads the pipe.
     const opened = Effect.try(() => openSync(path, constants.O_WRONLY | constants.O_NONBLOCK)).pipe(
       Effect.retry(Schedule.spaced("10 millis")),
@@ -87,26 +87,24 @@ describe("git.run stops Git", () => {
       expect(error).toMatchObject({ cause: { code: "EPIPE" } })
     })
 
+  // Each service stays open until the test has seen Git end, as in a program that builds it once.
   it.effect.each(ends)("$when", ({ end, settings, when }) =>
     whileGitWaits(
       `asked ${when}`,
-      (args) => TestClock.withLive(runWith(settings, args)),
+      (args) => TestClock.withLive(call(args)),
       (fiber, pipe) =>
         Effect.gen(function*() {
           yield* end(fiber)
           yield* Fiber.await(fiber)
           yield* expectNoReader(pipe)
         }).pipe(TestClock.withLive)
-    ))
+    ).pipe(Effect.provide(layer(settings))))
 
   it.effect.each(ends)("by force 5 seconds after asking, $when", ({ end, settings, when }) =>
     whileGitWaits(
       `forced ${when}`,
       // The shell becomes Git, which goes on ignoring the request to stop.
-      (args) =>
-        TestClock.withLive(
-          runWith({ ...settings, command: ["sh", "-c", "trap '' TERM; exec git \"$@\"", "sh"] }, args)
-        ),
+      (args) => TestClock.withLive(call(args)),
       (fiber, pipe) =>
         Effect.gen(function*() {
           yield* end(fiber)
@@ -115,5 +113,7 @@ describe("git.run stops Git", () => {
           expect(Duration.toSeconds(waited)).toBeLessThan(8)
           yield* expectNoReader(pipe)
         }).pipe(TestClock.withLive)
+    ).pipe(
+      Effect.provide(layer({ ...settings, command: ["sh", "-c", "trap '' TERM; exec git \"$@\"", "sh"] }))
     ), { timeout: 20_000 })
 })

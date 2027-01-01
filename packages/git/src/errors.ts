@@ -65,7 +65,7 @@ export class GitError extends Schema.TaggedError<GitError>()("GitError", {
   /** The reason again, so that a log shows it. */
   override readonly cause = this.reason
 
-  /** The message of the reason. */
+  /** The message of the reason. It adds none of the arguments, but what Git wrote can repeat one. */
   override get message(): string {
     return this.reason.message
   }

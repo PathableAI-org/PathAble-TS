@@ -61,12 +61,14 @@ afterAll(() => {
   rmSync(root, { force: true, maxRetries: 5, recursive: true })
 })
 
+/** Calls `run` on the service that the effect is given. */
 const call = (args: readonly string[], options?: RunOptions) =>
   Effect.gen(function*() {
     const { run } = yield* Git
     return yield* run(args, options)
   })
 
+/** The service with the given settings. */
 const layer = (settings?: Settings) => Git.layer(settings).pipe(Layer.provide(NodeServices.layer))
 
 /** Calls `run` on a service with the given settings. */
@@ -113,4 +115,18 @@ const ways = [
   { way: "withSettings", using: (settings: Settings, args: readonly string[]) => runOverriding(settings, args) }
 ]
 
-export { createRepository, folder, here, inherited, outside, run, runOverriding, runWith, script, there, ways }
+export {
+  call,
+  createRepository,
+  folder,
+  here,
+  inherited,
+  layer,
+  outside,
+  run,
+  runOverriding,
+  runWith,
+  script,
+  there,
+  ways
+}

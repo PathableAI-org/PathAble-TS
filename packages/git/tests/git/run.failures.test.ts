@@ -1,19 +1,27 @@
 import { beforeAll, describe, expect, it } from "@effect/vitest"
 import { Effect } from "effect"
-import { writeFileSync } from "node:fs"
+import { mkdirSync, rmSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { GitError, type GitFailed, RepositoryNotFound } from "../../src/index.js"
-import { folder, here, inherited, outside, run, runWith, script } from "./setup.js"
+import { createRepository, folder, here, inherited, outside, run, runWith, script } from "./setup.js"
 
 const missing = join(outside, "missing")
 /** A file where a folder is expected. */
 const file = join(outside, "file")
 /** A working folder whose repository is gone, as after its main checkout was deleted. */
 const orphan = folder("orphan")
+/** A repository with a submodule whose own repository is gone. */
+const parent = folder("parent")
 
 beforeAll(() => {
   writeFileSync(file, "")
   writeFileSync(join(orphan, ".git"), `gitdir: ${join(missing, ".git/worktrees/orphan")}\n`)
+  const submodule = join(parent, "submodule")
+  mkdirSync(submodule)
+  createRepository(submodule)
+  createRepository(parent)
+  rmSync(join(submodule, ".git"), { recursive: true })
+  writeFileSync(join(submodule, ".git"), `gitdir: ${join(missing, ".git/modules/submodule")}\n`)
 })
 
 describe("git.run fails with RepositoryNotFound", () => {
@@ -101,6 +109,20 @@ describe("git.run fails with GitFailed", () => {
     Effect.gen(function*() {
       const { reason } = yield* Effect.flip(runWith({ folder: named }, args))
       expect(reason).toMatchObject({ _tag: "GitFailed", args, exitCode })
+    }))
+
+  it.effect.each([
+    { args: ["status"], folder: parent, state: "submodule" },
+    { args: ["ls-remote", orphan], folder: here, state: "remote" }
+  ])("when Git finds the repository, and not that of a $state", ({ args, folder: named }) =>
+    Effect.gen(function*() {
+      const { reason } = yield* Effect.flip(runWith({ folder: named }, args))
+      expect(reason).toMatchObject({
+        _tag: "GitFailed",
+        args,
+        exitCode: 128,
+        stderr: expect.stringContaining("not a git repository") as unknown
+      })
     }))
 
   it.effect("without an exit code when something else ends Git", () =>
