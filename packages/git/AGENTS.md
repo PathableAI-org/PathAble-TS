@@ -86,6 +86,10 @@ These add to [Tests](../../.agents/planning.md#tests) in the planning file.
   the whole state. As the package gains functions that can create a repository or check its state, use them in the steps
   in place of `git`. Never use the function under test to create or check the repository
   of its own test, because one fault could then be wrong in both places and pass.
+- Every method of the service but `run` is built on `run`: `src/git/changes.ts` exports `makeChanges(run)`. Test what a
+  method answers against a real repository. Use `testRun`, in `tests/git/test-run.ts`, for what real Git cannot easily
+  show: a call that fails, and a rule for every command, such as that a caller's text is never read as an option. State
+  that rule, and never compare the whole list of commands.
 - Generate the repository, and work out the expected answer from what was generated, never by asking `git`. Where Git's
   own algorithm decides the answer, such as for renames, added lines and merges, build cases that have only one right
   answer.
