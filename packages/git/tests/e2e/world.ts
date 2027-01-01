@@ -1,6 +1,6 @@
 import { QuickPickleWorld, setWorldConstructor } from "quickpickle"
 import type { Application } from "./applications.js"
-import type { Result, Runtime } from "./machine.js"
+import type { Result } from "./machine.js"
 import type { Repository } from "./repository.js"
 
 /** Returns a part of the scenario's state, or fails when no step has set it. */
@@ -15,11 +15,9 @@ export class World extends QuickPickleWorld {
   changesCommitted = 0
   /** Whether a `Then` step compared an outcome. */
   compared = false
-  outcome: object = {}
   #application: Application | undefined
   #repository: Repository | undefined
   #result: Result | undefined
-  #runtime: Runtime | undefined
 
   get application(): Application {
     return present(this.#application, "application")
@@ -27,6 +25,10 @@ export class World extends QuickPickleWorld {
 
   set application(application: Application) {
     this.#application = application
+  }
+
+  get hasRepository(): boolean {
+    return this.#repository !== undefined
   }
 
   get repository(): Repository {
@@ -37,6 +39,11 @@ export class World extends QuickPickleWorld {
     this.#repository = repository
   }
 
+  /** The folder that a caller runs the command in. */
+  get folder(): string {
+    return this.#repository?.path ?? this.application.folder
+  }
+
   /** How the command that a caller ran ended. */
   get result(): Result {
     return present(this.#result, "result")
@@ -44,15 +51,6 @@ export class World extends QuickPickleWorld {
 
   set result(result: Result) {
     this.#result = result
-  }
-
-  /** The one runtime that works. */
-  get runtime(): Runtime {
-    return present(this.#runtime, "runtime")
-  }
-
-  set runtime(runtime: Runtime) {
-    this.#runtime = runtime
   }
 }
 

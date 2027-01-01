@@ -10,6 +10,7 @@
     "format:check": "dprint check",
     "format:write": "dprint fmt",
     "test": "vitest run --passWithNoTests",
+    "test:e2e": "node scripts/test-e2e.ts",
     "check:unused": "fallow dead-code",
     "check:health": "fallow health --complexity",
     "check:changes": "fallow audit --gate new-only --gate-marker root",

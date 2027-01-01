@@ -1,8 +1,8 @@
-import { join } from "node:path"
-import { After, AfterAll, type DataTable, Given, Then, When } from "quickpickle"
+import { After, AfterAll, type DataTable, Given, Then } from "quickpickle"
 import { expect } from "vitest"
-import { install, removeApplications } from "./applications.js"
-import { changes, cloneNewest, createRepository, editUnnoticed, removeRepositories } from "./repository.js"
+import { removeApplications } from "./applications.js"
+import type { Result } from "./machine.js"
+import { cloneNewest, createRepository, editUnnoticed, removeRepositories } from "./repository.js"
 import type { World } from "./world.js"
 
 /** What every added file holds, so that a deleted and an added file look like a file that moved. */
@@ -95,31 +95,32 @@ Given("a clone with only the newest {int} commit(s) of each branch", (world: Wor
   world.repository = cloneNewest(world.repository, depth)
 })
 
-// The command
+// The outcome
 
-/** Runs a command line such as `changes main --uncommitted`. */
-const run = async (world: World, line: string) => {
-  const [command, ...args] = line.split(" ").filter((word) => word !== "")
-  if (command !== "changes") throw new Error(`No step runs the command: ${line}`)
-  const { folder } = await install("pnpm", "7.3.1")
-  world.outcome = await changes(join(folder, "node_modules/.bin/pathable-git"), world.repository, ...args)
+const parse = (text: string): unknown => {
+  try {
+    return JSON.parse(text)
+  } catch {
+    return `not JSON: ${text}`
+  }
 }
 
-When("I run {string}", run)
+/** The cause that a failure names, or all of a failure that names none. */
+const causeIn = (failure: unknown): unknown =>
+  typeof failure === "object" && failure !== null && "cause" in failure ? failure.cause : failure
 
-When("I run {string} with the full ID of {string}", async (world: World, line: string, name: string) => {
-  await run(world, `${line} ${world.repository.git("rev-parse", name)}`)
-})
+/** What `bun --bun` adds to standard error when the command that it started fails. */
+const bunsOwnLine = /error: "pathable-git" exited with code \d+\s*$/
 
-When("I run {string} with the short ID of {string}", async (world: World, line: string, name: string) => {
-  await run(world, `${line} ${world.repository.git("rev-parse", "--short", name)}`)
-})
-
-// The outcome
+/** The answer, or the cause of the failure. It never throws, so that a scenario tagged `@fails` reaches its comparison. */
+const outcome = ({ status, stderr, stdout }: Result): object =>
+  status === 0
+    ? { answer: parse(stdout), succeeded: true }
+    : { cause: causeIn(parse(stderr.replace(bunsOwnLine, ""))), stdout, succeeded: false }
 
 const compare = (world: World, expected: object) => {
   world.compared = true
-  expect(world.outcome).toEqual(expected)
+  expect(outcome(world.result)).toEqual(expected)
 }
 
 Then("it lists these changes:", (world: World, table: DataTable) => {

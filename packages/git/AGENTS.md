@@ -84,10 +84,13 @@ These add to [Tests](../../.agents/planning.md#tests) in the planning file.
   `failures.feature` for what goes wrong whatever the command. The files named `*-steps.ts` define every step once.
   Combine the steps there before you add one, and keep each `Given` to one action, so that the scenario shows the whole
   state.
-- Every scenario runs the packed package, installed in an application, so no scenario is about the installation alone.
-  The scenarios of the version command show every way of starting the executable, on every runtime. A new command does
-  not repeat that. The scenarios of one file share an installation for each package manager and version, because
-  installing is slow, so no step may change what another scenario reads there.
+- Every scenario runs the packed package, installed in an application, so no scenario is about the installation alone. It
+  says only what the executable is asked, and the run decides the runtime, the package manager and the `git`. So never
+  name one in a scenario, unless the scenario is only about that one: then tag it `@only-npm` or `@only-deno`.
+- In a scenario with a repository, that folder is the application too, hidden from Git through `.git/info/exclude`. The
+  scenarios of one file share an installation for each package version, because installing is slow, so no step may change
+  what another scenario reads there.
+- The scenarios of the version command show every way of starting the executable. A new command does not repeat that.
 - Each scenario of a repository command creates its own repository. As the package gains functions that can create a
   repository or check its state, use them in the steps in place of `git`. Never use the function under test to create or
   check the repository of its own test, because one fault could then be wrong in both places and pass.
@@ -103,6 +106,6 @@ These add to [Tests](../../.agents/planning.md#tests) in the planning file.
   test read a person's own settings.
 - Produce the failures of `run` and of the executable for real: a `PATH` without `git` for a missing one, or with a
   script named `git` that sleeps for a time-out.
-- Run on two versions: the oldest that the package supports, which is 2.39.5, and the current one. Raise the oldest when
-  the Linux distribution that ships it, Debian 12, reaches its end of life.
+- CI runs the tests on two versions: the current one, and the oldest that the package supports, which is 2.39.5, in the
+  job `oldest-git`. Raise the oldest when the Linux distribution that ships it, Debian 12, reaches its end of life.
 - Never run a test against the checkout that holds this package.

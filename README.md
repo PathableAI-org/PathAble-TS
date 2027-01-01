@@ -32,6 +32,7 @@ Run these from the repository root. They cover the root tooling and every packag
 | `pnpm format:check`               | Checks formatting with dprint; `pnpm format:write` formats                             |
 | `pnpm test`                       | Runs every package's tests; `pnpm test packages/<name>` runs one package's             |
 | `pnpm test --changed origin/main` | Runs only the tests that your changes affect                                           |
+| `pnpm test:e2e`                   | Runs the end-to-end scenarios in [an environment you choose](#end-to-end-scenarios)    |
 | `pnpm check:unused`               | Reports unused code and dependencies with Fallow                                       |
 | `pnpm check:health`               | Reports functions over the complexity limits with Fallow                               |
 | `pnpm check:changes`              | Audits the changes on your branch with Fallow                                          |
@@ -42,7 +43,26 @@ Run these from the repository root. They cover the root tooling and every packag
 Run `pnpm build` before `pnpm lint` and `pnpm typecheck` when a package uses another package, because they read its
 built declarations. The pre-commit hook formats and lints staged files and runs `pnpm check:changes`.
 
-CI runs the same checks on every pull request, and runs the tests on Node.js 24 as well. `CI result` passes only when all of them pass.
+CI runs the same checks on every pull request. It also runs the tests on Node.js 24 and on the oldest Git that a package
+supports, and the end-to-end scenarios on every combination of runtime and package manager. `CI result` passes only when
+all of them pass.
+
+### End-to-end scenarios
+
+The end-to-end scenarios install a package and run its executable. Each option of `pnpm test:e2e` is optional:
+
+| Option             | Values                                 | Left out          |
+| ------------------ | -------------------------------------- | ----------------- |
+| `--runtime <name>` | `node`, `bun`, `deno` or `all`         | `node`            |
+| `--manager <name>` | `pnpm`, `npm` or `all`                 | `pnpm`            |
+| `--git <path>`     | A `git` executable, or a wrapper of it | The one on `PATH` |
+
+Every other argument goes to Vitest, such as part of a file name or `-t "<title>"`:
+
+```sh
+pnpm test:e2e --runtime bun --manager npm --git /opt/git-2.39.5/bin/git
+pnpm test:e2e --runtime all --manager all version
+```
 
 ## Adding a package
 
