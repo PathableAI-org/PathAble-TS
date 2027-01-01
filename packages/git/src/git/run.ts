@@ -16,6 +16,9 @@ const locations = [
   "GIT_GRAFT_FILE"
 ]
 
+/** How Git says that there is no repository. Recent versions have other words for a `.git` file that leads nowhere. */
+const noRepository = /not a git repository|gitfile does not point to a valid repository/i
+
 const toCommand = (args: readonly string[], stdin: RunOptions["stdin"], { command, env, folder }: FullSettings) => {
   const [program, ...before] = command
   const removed = folder === undefined ? {} : Object.fromEntries(locations.map((name) => [name, undefined]))
@@ -75,7 +78,7 @@ export const makeRun = Effect.fnUntraced(function*(base: Settings) {
 
   /** Git reports a submodule or a remote that is gone in the words it uses for the folder, so this asks it again. */
   const lacksRepository = (stderr: string, settings: FullSettings) =>
-    /not a git repository/i.test(stderr)
+    noRepository.test(stderr)
       ? start(["rev-parse", "--git-dir"], undefined, settings).pipe(
         Effect.map(({ exitCode }) => exitCode !== 0),
         Effect.orElseSucceed(() => false)

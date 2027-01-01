@@ -121,7 +121,8 @@ describe("git.run fails with GitFailed", () => {
         _tag: "GitFailed",
         args,
         exitCode: 128,
-        stderr: expect.stringContaining("not a git repository") as unknown
+        // The second is from recent versions of Git.
+        stderr: expect.stringMatching(/not a git repository|does not point to a valid repository/) as unknown
       })
     }))
 
