@@ -72,8 +72,8 @@ The `requirements` plugin's `claim-coverage` and `claims-in-vitest` skills hold 
 This section holds what is specific to this repository.
 
 - **Where tests live:** `packages/<name>/tests/`, in Vitest. Tests that install the packed package and run it from
-  outside go in `packages/<name>/tests/installed/`. A package may also keep Gherkin scenarios, which Vitest runs through
-  `quickpickle` as a project of its own in `vitest.config.ts`.
+  outside go in `packages/<name>/tests/e2e/`. They may be Gherkin scenarios, which Vitest runs through `quickpickle` as a
+  project of its own in `vitest.config.ts`.
 - **Citation:** the criterion's ID starts the test's title, such as `GIT-LIST-001.2: <the rule in words>`. It goes in a
   `describe` title only when every test inside would fail for that criterion. A scenario has the ID in a tag, such as
   `@GIT-LIST-001.2`, and `pnpm test -t GIT-LIST-001.2` finds both.
