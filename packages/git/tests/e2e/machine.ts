@@ -98,9 +98,7 @@ const makeMachine = () => {
       GIT_CONFIG_NOSYSTEM: "1",
       HOME: home,
       LC_ALL: "C.UTF-8",
-      PATH: path,
-      // Otherwise `pnpm exec` installs again in a repository that links to an application's `node_modules`.
-      pnpm_config_verify_deps_before_run: "false"
+      PATH: path
     }
     return new Promise((done) => {
       const child = execFile("/bin/sh", ["-c", command], { cwd, env, timeout: 60_000 }, (_error, stdout, stderr) => {

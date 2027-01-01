@@ -37,7 +37,8 @@ const start = (args: string) => exec(`${executable} ${args}`)
 const run = async (world: World, args: string) => {
   if (!world.hasRepository) return runShell(world, start(args))
   addApplication(world.repository, (await install("7.3.1")).folder)
-  await runShell(world, start(`${args} --json`))
+  // The setting stops `pnpm exec` from installing again because `node_modules` is a link. An application needs no setting.
+  await runShell(world, `pnpm_config_verify_deps_before_run=false ${start(`${args} --json`)}`)
 }
 
 When("I run {string}", run)
