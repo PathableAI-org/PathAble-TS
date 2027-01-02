@@ -1,6 +1,6 @@
 {
   "name": "@pathableai/git",
-  "version": "0.0.1",
+  "version": "0.1.0",
   "description": "Ask questions about a Git repository",
   "repository": {
     "type": "git",
