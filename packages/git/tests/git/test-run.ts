@@ -23,8 +23,8 @@ export interface Answer {
  * `calls` when it starts.
  *
  * It keeps what the real `run` promises about its result: `text` is `stdout` as text, and an exit code that the caller
- * does not accept is a `GitFailed`. It does not know Git, so it answers a wrong command like a right one. Only a real
- * repository shows that a method gives the right answer.
+ * does not accept is a `GitFailed`. It does not know Git, so `answer` has to refuse a wrong command. Only a real
+ * repository, as in the scenarios of the command, shows that the right commands give the right answer.
  *
  * In a property test, generate what `answer` returns. `GitError.fields.reason` generates every way to fail:
  *
