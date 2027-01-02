@@ -46,7 +46,7 @@ Go through the `## Hard cases` list in the package's `AGENTS.md`, and add each n
 requirement answers each case that applies to it in one of these ways:
 
 - an acceptance criterion covers it;
-- the Description rules it out;
+- the condition of a criterion, or the definition of a term that the criteria use, leaves it out;
 - the person decides it. Never settle one by what the code or an underlying tool happens to do.
 
 ## Requirements
@@ -59,7 +59,8 @@ A package with an executable keeps requirements, for the executable only, and no
   without hyphens. The area is `ALL` for what holds for everything the package does, or one word for a feature. A
   criterion's ID adds a dot and a number, such as `GIT-LIST-001.2`.
 - **Who relies on them:** the people and scripts that run the package's executable. Never name a project.
-- **Terms:** the package's `GLOSSARY.md`.
+- **Terms:** a term that only one requirement uses goes in that requirement's Definitions. Any other goes in the package's
+  `GLOSSARY.md`.
 - **Interface:** say in words what a caller asks and what it learns, failures included. Never name an export, a type or
   an error tag. Those are the interface, which the delivery settles, although a caller would have to be told before one
   changed.
