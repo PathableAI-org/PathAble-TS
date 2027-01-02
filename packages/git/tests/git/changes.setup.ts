@@ -22,7 +22,7 @@ export interface Folder {
  * A command as text: its arguments with spaces between them. The settings before it (`-c`) are left out, and the folder
  * of the repository is written as `.`, as in `-C . write-tree`.
  */
-const keyOf = ({ root }: Pick<Folder, "root">, args: readonly string[]): string => {
+export const keyOf = ({ root }: Pick<Folder, "root">, args: readonly string[]): string => {
   const [first = "", second = "", ...rest] = args
   if (first === "-c") return keyOf({ root }, rest)
   return [first, second, ...rest]
@@ -48,7 +48,7 @@ const mistakeIn = ({ root, store }: Folder, key: string, tree: string, call: Cal
   const stages = key.startsWith("-C . ")
   const needsObjects = stages || (key.startsWith("diff-tree") && key.includes(tree))
   const rules = [
-    // The oldest Git that the package supports has no other way to forbid a download.
+    // A partial clone downloads what it lacks, unless every protocol is forbidden.
     { mistake: "may download", isKept: protocols === "none" },
     { mistake: "uses the real index", isKept: !stages || isOutside(index) },
     // Otherwise Git may write a part of the index into `.git`.
@@ -128,12 +128,19 @@ export const Ids = Schema.Array(Schema.Union([
 /** The answer of a command that finds nothing. */
 export const nothing: Answer = { exitCode: 1 }
 
-/** The command that looks up the commit that a name leads to. */
+/**
+ * The command that looks up the commit that a name leads to. No other command may hold the name, because Git has options
+ * that write files, and reads none after `--end-of-options`.
+ */
 export const lookUp = (name: string) => `rev-parse --verify --quiet --end-of-options ${name}^{commit}`
 
 /** The command that lists what differs between two trees, or the trees of two commits. */
 export const compare = (before: string, after: string) =>
   `diff-tree -r -z --raw --no-renames --ignore-submodules=none ${before} ${after}`
+
+/** The command that lists the commits without a parent that a later branch point of two commits could be behind. */
+export const firstCommits = (commits: readonly [string, string], points: readonly string[]) =>
+  ["rev-list", "--max-parents=0", ...commits, "--not", ...points].join(" ")
 
 /** The command that gives the ID of a tree without files, which depends on the repository. */
 export const emptyTree = "hash-object -t tree --stdin"
@@ -156,6 +163,7 @@ export const folderAs = (folder: Folder, tree: string): Answers => ({
   ...place(folder, "objects"),
   "rev-parse --show-toplevel": `${folder.root}\n`,
   "-C . ls-files -z -t": "",
+  "-C . update-index -z --no-skip-worktree --stdin": "",
   "-C . ls-files -z --others --exclude-standard": "",
   "-C . add --all --sparse --pathspec-from-file=- --pathspec-file-nul": "",
   "-C . write-tree": `${tree}\n`

@@ -46,7 +46,7 @@ const inputOf = (command: string, files: Files, answers: Answers) =>
       let input: readonly string[] | undefined
       const keep = ({ options: { stdin = "" } }: Call) => {
         // Git takes the last path with a NUL after it and without one.
-        input = Buffer.from(stdin).toString().replace(/\0$/, "").split("\0")
+        input = Buffer.from(stdin).toString().split("\0").filter((path) => path !== "")
         return ""
       }
       yield* record(folder, { ...answers, [command]: keep })
@@ -63,11 +63,11 @@ describe("git.changes stages everything in a copy of the index", () => {
         yield* record(folder, {
           "-C . ls-files -z -t": (call) => {
             const copy = envOf(call).index
-            found.push({ content: readFileSync(copy), isCopy: copy !== index, time: statSync(copy).mtime })
+            found.push({ content: readFileSync(copy), time: statSync(copy).mtime })
             return ""
           }
         })
-        expect(found).toStrictEqual([{ content, isCopy: true, time }])
+        expect(found).toStrictEqual([{ content, time }])
       })))
 
   it.effect.fails("which does not exist before the first file is staged", () =>
@@ -75,9 +75,6 @@ describe("git.changes stages everything in a copy of the index", () => {
       Effect.gen(function*() {
         const found: boolean[] = []
         yield* record(folder, {
-          [lookUp("HEAD")]: nothing,
-          "hash-object -t tree --stdin": `${id("3")}\n`,
-          [compare(id("3"), tree)]: "",
           [add]: (call) => {
             found.push(existsSync(envOf(call).index))
             return ""
@@ -95,7 +92,7 @@ describe("git.changes stages everything in a copy of the index", () => {
       })))
 
   it.effect.fails("and compares the folder where its new objects are", () =>
-    withFolder({}, (folder) =>
+    withFolder({ "store/index": content }, (folder) =>
       Effect.gen(function*() {
         const objects: string[] = []
         const indexes: string[] = []
@@ -130,11 +127,6 @@ describe("git.changes stages everything in a copy of the index", () => {
 const Name = Schema.Literals(["", "a", " b", "line\nbreak", "*", ":(top)", "\u00e9", "-x", "\"q\""])
 
 describe("git.changes stages", () => {
-  it.effect.fails("everything in the repository", () =>
-    Effect.gen(function*() {
-      expect(yield* inputOf(add, {}, {})).toStrictEqual([":/"])
-    }))
-
   it.effect.fails("after Git is told not to skip a path, and before it writes the tree", () =>
     withFolder({ present: "1" }, (folder) =>
       Effect.gen(function*() {
@@ -164,7 +156,7 @@ describe("git.changes stages", () => {
   // Git names a nested repository alone, or its files one by one when the outer repository tracks a file there. It
   // refuses one without a commit.
   it.effect.prop(
-    "every new path, but nothing of a nested repository without a commit",
+    "everything in the repository, but nothing of a nested repository without a commit",
     [Schema.Array(Schema.Struct({
       file: Schema.optional(Name),
       // As in a linked worktree, where `.git` is a file.

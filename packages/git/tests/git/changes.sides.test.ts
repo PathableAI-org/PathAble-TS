@@ -8,6 +8,7 @@ import {
   emptyTree,
   entry,
   type Files,
+  firstCommits,
   type Folder,
   folderAs,
   id,
@@ -171,6 +172,7 @@ it.effect.prop(
           [lookUp("other")]: `${to}\n`,
           [`rev-parse ${current}^{tree}`]: `${isClean ? tree : headTree}\n`,
           [`merge-base --all ${from} ${second}`]: `${split}\n`,
+          [firstCommits([from, second], [split])]: "",
           [compare(options.mergeBase === true ? split : from, isFolder ? tree : second)]: entry("A", "a")
         }),
         options

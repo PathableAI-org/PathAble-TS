@@ -20,9 +20,11 @@ import {
   compare,
   entry,
   type Files,
+  firstCommits,
   type Folder,
   folderAs,
   id,
+  keyOf,
   lookUp,
   nothing,
   places,
@@ -34,9 +36,6 @@ import { type Answer, testRun } from "./test-run.js"
 const [head, main, point, other] = [id("a"), id("b"), id("c"), id("9")]
 const [folderTree, headTree] = [id("1"), id("2")]
 const branchPoints = `merge-base --all ${main} ${head}`
-/** Lists the commits without a parent that only one side has, which a later branch point could be behind. */
-const firstCommits = (second: string, ...points: readonly string[]) =>
-  ["rev-list", "--max-parents=0", main, second, "--not", ...points].join(" ")
 const promisor = String.raw`config --type=bool --get-regexp ^remote\..*\.promisor$`
 
 const usual = (folder: Folder): Answers => ({
@@ -51,6 +50,8 @@ const usual = (folder: Folder): Answers => ({
   [compare(point, folderTree)]: entry("A", "a"),
   [promisor]: nothing
 })
+
+const lines = (ids: readonly string[]) => ids.map((commit) => `${commit}\n`).join("")
 
 /** How a call ends when Git finds no single commit for a name, or when the current branch has no commit. */
 const noCommit = [
@@ -67,7 +68,8 @@ it.effect.prop(
     answer: Schema.Literals([0, 1, 2]),
     isSecond: Schema.Boolean,
     mergeBase: Schema.Boolean,
-    name: Schema.String,
+    // Git must not read a name as an option.
+    name: Schema.Union([Schema.Literals(["--output=file", "-x", "--all", ""]), Schema.String]),
     uncommitted: Schema.Boolean
   },
   ({ answer, isSecond, mergeBase, name, uncommitted }) =>
@@ -93,63 +95,63 @@ it.effect.each([{ from: "main" }, { from: "main", mergeBase: true, uncommitted: 
   { fails: true }
 )
 
+/** What `changes` may end with, where `isUnsure` says whether the clone may lack a later branch point. */
+const possible = (commits: readonly [string, string], points: readonly string[], isUnsure: boolean): object[] => {
+  // Of several that may still miss one, either reason is right.
+  const several = points.length > 1 ? [new SeveralBranchPoints({ branchPoints: points, commits })] : []
+  if (isUnsure) return [new IncompleteHistory(), ...several]
+  return points.length === 0
+    ? [new NoSharedHistory({ commits })]
+    : points.length === 1
+    ? points.map((point) => ({ _tag: "Commit", id: point }))
+    : several
+}
+
+const withMergeBase = {
+  "another commit": { options: { from: "main", mergeBase: true, to: "other" }, second: other },
+  "the current commit": { options: { from: "main", mergeBase: true }, second: head },
+  "the folder": { options: { from: "main", mergeBase: true, uncommitted: true }, second: head }
+} as const
+
 describe("git.changes with mergeBase", () => {
   it.effect.prop(
     "compares from the one branch point, and fails when there is none, or several, or a clone may lack one",
     {
-      first: Schema.Array(Schema.Struct({ isCut: Schema.Boolean })),
-      isPointCut: Schema.Boolean,
-      points: Schema.Literals([0, 1, 2, 3]),
-      side: Schema.Literals(["current commit", "other commit", "folder"])
+      compared: Schema.Literals(["another commit", "the current commit", "the folder"]),
+      count: Schema.Literals([0, 1, 2, 3]),
+      // Whether the clone lacks what lies behind each commit that a later branch point could be behind.
+      cutFirst: Schema.Array(Schema.Boolean),
+      // Nor does it matter whether it lacks what lies behind a branch point.
+      cutPoints: Schema.Boolean
     },
-    ({ first, isPointCut, points: count, side }) =>
+    ({ compared, count, cutFirst, cutPoints }) =>
       Effect.gen(function*() {
-        const points = ["c", "d", "e"].slice(0, count).map(id)
-        const firstIds = first.map(({ isCut }, index) => ({ id: index.toString(16).padStart(40, "0"), isCut }))
-        const mayLackOne = first.some(({ isCut }) => isCut)
-        // What lies behind a branch point, or in another branch, does not matter.
-        const cuts = [
-          id("f"),
-          ...isPointCut ? points : [],
-          ...firstIds.filter(({ isCut }) => isCut).map((commit) => commit.id)
-        ]
-        const second = side === "other commit" ? other : head
-        const comparison = ask(
+        const { options, second } = withMergeBase[compared]
+        const points = [point, id("d"), id("e")].slice(0, count)
+        const first = cutFirst.map((isCut, index) => ({ id: index.toString(16).padStart(40, "0"), isCut }))
+        const cut = [...cutPoints ? points : [], ...first.filter(({ isCut }) => isCut).map((commit) => commit.id)]
+        const seen = yield* ask(
           (folder) => ({
             ...usual(folder),
             [lookUp("other")]: `${other}\n`,
-            [`merge-base --all ${main} ${second}`]: count === 0
-              ? nothing
-              : points.map((point) => `${point}\n`).join(""),
-            [firstCommits(second, ...points)]: firstIds.map((commit) => `${commit.id}\n`).join(""),
-            [compare(point, other)]: entry("A", "a")
+            [compare(point, other)]: entry("A", "a"),
+            [`merge-base --all ${main} ${second}`]: count === 0 ? nothing : lines(points),
+            [firstCommits([main, second], points)]: lines(first.map((commit) => commit.id))
           }),
-          {
-            from: "main",
-            mergeBase: true,
-            ...side === "other commit" ? { to: "other" } : { uncommitted: side === "folder" }
-          },
-          { "store/shallow": cuts.map((cut) => `${cut}\n`).join("") }
-        )
-        const seen = yield* comparison.pipe(
+          options,
+          // A complete repository has no such file.
+          cut.length === 0 ? {} : { "store/shallow": lines(cut) }
+        ).pipe(
           Effect.map(({ before }): object => before),
           Effect.catch(({ reason }) => Effect.succeed(reason))
         )
-        const commits = [main, second] as const
-        const possible = [
-          ...mayLackOne ? [new IncompleteHistory()] : [],
-          ...count === 0 && !mayLackOne ? [new NoSharedHistory({ commits })] : [],
-          ...count === 1 && !mayLackOne ? [{ _tag: "Commit", id: point }] : [],
-          // Of several that may still miss one, either reason is right.
-          ...count > 1 ? [new SeveralBranchPoints({ branchPoints: points, commits })] : []
-        ]
-        expect(possible).toContainEqual(seen)
+        expect(possible([main, second], points, cutFirst.includes(true))).toContainEqual(seen)
       }),
     { fails: true }
   )
 
-  // Whatever a clone lacks, no later branch point can exist, so there is nothing more to ask.
-  it.effect.each([{ side: "first", before: main }, { side: "second", before: head }])(
+  // No later branch point can exist then, whatever the clone lacks.
+  it.effect.each([{ before: main, side: "first" }, { before: head, side: "second" }])(
     "compares from the $side commit, when that is the branch point",
     ({ before }) =>
       Effect.gen(function*() {
@@ -157,23 +159,16 @@ describe("git.changes with mergeBase", () => {
           (folder) => ({
             ...usual(folder),
             [branchPoints]: `${before}\n`,
-            [compare(before, head)]: ""
+            [compare(before, head)]: "",
+            [firstCommits([main, head], [before])]: `${id("f")}\n`
           }),
           { from: "main", mergeBase: true },
-          { "store/shallow": `${main}\n${head}\n` }
+          { "store/shallow": `${id("f")}\n` }
         )
         expect(comparison.before).toStrictEqual({ _tag: "Commit", id: before })
       }),
     { fails: true }
   )
-
-  it.effect.fails("fails with NoSharedHistory in a complete repository, without asking what it may lack", () =>
-    Effect.gen(function*() {
-      const error = yield* Effect.flip(
-        ask((folder) => ({ ...usual(folder), [branchPoints]: nothing }), { from: "main", mergeBase: true })
-      )
-      expect(error).toMatchObject({ method: "changes", reason: new NoSharedHistory({ commits: [main, head] }) })
-    }))
 })
 
 it.effect.fails("git.changes fails with IncompleteHistory, when a clone lacks the parent of the current commit", () =>
@@ -192,17 +187,13 @@ it.effect.fails("git.changes fails with IncompleteHistory, when a clone lacks th
 
 // For a name that leads to no commit, Git ends with the same exit code.
 it.effect.prop(
-  "git.changes fails with Git's own message, when Git refuses every command or cannot look for a branch point",
-  [Schema.String, Schema.Boolean],
-  ([stderr, all]) =>
+  "git.changes fails with Git's own message, when Git refuses every command",
+  [Schema.String],
+  ([stderr]) =>
     Effect.gen(function*() {
       const refusal = { exitCode: 128, stderr }
-      const options = { from: "main", mergeBase: true }
-      const error = yield* Effect.flip(
-        all
-          ? withFolder({}, () => changesWith(testRun(() => Effect.succeed(refusal)).run, options))
-          : ask((folder) => ({ ...usual(folder), [branchPoints]: refusal }), options)
-      )
+      const { run } = testRun(() => Effect.succeed(refusal))
+      const error = yield* Effect.flip(withFolder({}, () => changesWith(run, { from: "main" })))
       expect(error).toMatchObject({ method: "changes", reason: { _tag: "GitFailed", ...refusal } })
     }),
   { fails: true }
@@ -214,6 +205,10 @@ const isAnswer = (args: readonly string[], exitCode: number) =>
     ? ["--quiet", "merge-base", "config"].some((word) => args.includes(word))
     : exitCode === 128 && args.includes("--end-of-options")
 
+/** Whether a command reads a folder of a commit, which a partial clone may lack. */
+const readsTree = (args: readonly string[]) =>
+  args.includes("diff-tree") || args.some((argument) => argument.endsWith("^{tree}"))
+
 const unreadable = { exitCode: 128, stderr: "fatal: unable to read tree" }
 
 /** Options and answers with which every command that `changes` knows is asked at least once. */
@@ -221,13 +216,13 @@ const everyCommand: readonly { readonly answers: Answers; readonly files: Files;
   [
     {
       answers: {
-        [firstCommits(head, point)]: "",
+        [firstCommits([main, head], [point])]: "",
         "-C . ls-files -z -t": "S present\0",
         "-C . ls-files -z --others --exclude-standard": "nested/\0",
         "-C nested rev-parse --verify --quiet HEAD": `${id("d")}\n`,
         "-C . update-index -z --no-skip-worktree --stdin": ""
       },
-      files: { "store/shallow": `${id("f")}\n`, present: "1" },
+      files: { "nested/.git/HEAD": "", "store/shallow": `${id("f")}\n`, present: "1" },
       options: { from: "main", mergeBase: true, uncommitted: true }
     },
     {
@@ -250,7 +245,7 @@ const everyCommand: readonly { readonly answers: Answers; readonly files: Files;
 const everyCall = everyCommand.flatMap((asked) => [true, false].map((isPartial) => ({ ...asked, isPartial })))
 
 it.effect.prop(
-  "git.changes fails with any reason of run, whichever call fails, or MissingContents when a partial clone cannot compare",
+  "git.changes fails with any reason of run, whichever call fails, or MissingContents when a partial clone lacks a folder",
   { other: Schema.Union([RepositoryNotFound, GitNotStarted, GitTimedOut]), stderr: Schema.String },
   ({ other: reason, stderr }) =>
     Effect.forEach(
@@ -273,6 +268,10 @@ it.effect.prop(
               Object.values(answers).includes(unreadable) ? cannotCompare : { _tag: "Succeeded" }
             )
 
+            expect(git.calls.map(({ args }) => keyOf(folder, args))).toEqual(
+              expect.arrayContaining(Object.keys(answers))
+            )
+
             /** Calls `changes` once more, where one call ends in this way. */
             const failAt = (failing: number, ending: Effect.Effect<Answer, GitError>) => {
               const { calls, run } = testRun((call) =>
@@ -285,7 +284,7 @@ it.effect.prop(
               expect(failed).toStrictEqual(new GitError({ method: "changes", reason }))
               for (const exitCode of [1, 128, 129].filter((code) => !isAnswer(args, code))) {
                 const ended = yield* failAt(failing, Effect.succeed({ exitCode, stderr }))
-                const isMissing = isPartial && args.includes("diff-tree")
+                const isMissing = isPartial && readsTree(args)
                 expect(ended.method).toBe("changes")
                 expect(ended.reason).toStrictEqual(
                   isMissing ? new MissingContents() : new GitFailed({ args, exitCode, stderr })
@@ -295,26 +294,4 @@ it.effect.prop(
           }))
     ),
   { arbitrary: { runs: 8 }, fails: true }
-)
-
-// Git has options that write files, so a name must never become one.
-it.effect.prop(
-  "git.changes gives Git a name only where Git cannot read it as an option",
-  [Schema.Literals(["--output=file", "-x", "--all"]), Schema.Literals(["from", "to"]), Schema.Boolean],
-  ([name, which, mergeBase]) =>
-    withFolder({}, (folder) =>
-      Effect.gen(function*() {
-        const { calls, run } = runWithAnswers(folder, { ...usual(folder), [lookUp(name)]: nothing })
-        const { reason } = yield* Effect.flip(
-          changesWith(run, { mergeBase, ...which === "from" ? { from: name } : { from: "main", to: name } })
-        )
-        const named = calls.map(({ args }) => args).filter((args) => args.join(" ").includes(name))
-        // Without asking Git about such a name at all, the answer is the same.
-        expect(reason).toMatchObject(new CommitNotFound({ name }))
-        for (const args of named) {
-          const first = args.findIndex((argument) => argument.includes(name))
-          expect(args.slice(0, first)).toContain("--end-of-options")
-        }
-      })),
-  { fails: true }
 )
