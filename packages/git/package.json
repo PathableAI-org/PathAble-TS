@@ -37,7 +37,7 @@
     "bun": "npm:bun@1.5.0",
     "deno": "npm:deno@2.9.10",
     "effect": "catalog:effect",
-    "esbuild": "0.28.1",
+    "esbuild": "0.28.2",
     "quickpickle": "catalog:",
     "vitest": "catalog:"
   },
