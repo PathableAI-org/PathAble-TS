@@ -1,4 +1,4 @@
-import { Effect, type FileSystem, type Path } from "effect"
+import { Effect } from "effect"
 import type { GitError } from "../errors.js"
 import type { Git } from "../git.js"
 
@@ -52,13 +52,7 @@ export interface Comparison {
   readonly changes: readonly Change[]
 }
 
-/**
- * Builds the `changes` method of the `Git` service, which asks Git everything through `_run`. The effect needs the file
- * system for a temporary copy of Git's index.
- */
+/** Builds the `changes` method of the `Git` service, which asks Git everything through `_run`. */
 export const makeChanges =
-  (_run: Git["Service"]["run"]) =>
-  (
-    _options: ChangesOptions = {}
-  ): Effect.Effect<Comparison, GitError, FileSystem.FileSystem | Path.Path> =>
+  (_run: Git["Service"]["run"]) => (_options: ChangesOptions = {}): Effect.Effect<Comparison, GitError> =>
     Effect.die(new Error("git.changes is not implemented"))

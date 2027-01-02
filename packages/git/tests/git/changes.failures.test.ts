@@ -18,38 +18,38 @@ import {
   ask,
   changesWith,
   compare,
+  compareFolder,
+  emptyTree,
   entry,
-  type Files,
   firstCommits,
-  type Folder,
-  folderAs,
   id,
+  isShallow,
   keyOf,
   lookUp,
+  nestedHead,
+  newFiles,
   nothing,
-  places,
+  repository,
   runWithAnswers,
-  withFolder
+  show,
+  written
 } from "./changes.setup.js"
 import { type Answer, testRun } from "./test-run.js"
 
 const [head, main, point, other] = [id("a"), id("b"), id("c"), id("9")]
-const [folderTree, headTree] = [id("1"), id("2")]
 const branchPoints = `merge-base --all ${main} ${head}`
 const promisor = String.raw`config --type=bool --get-regexp ^remote\..*\.promisor$`
 
-const usual = (folder: Folder): Answers => ({
-  ...places(folder),
-  ...folderAs(folder, folderTree),
+const usual: Answers = {
+  ...repository,
   [lookUp("HEAD")]: `${head}\n`,
   [lookUp("main")]: `${main}\n`,
   [branchPoints]: `${point}\n`,
-  [`rev-parse ${head}^{tree}`]: `${headTree}\n`,
   [compare(main, head)]: entry("A", "a"),
   [compare(point, head)]: entry("A", "a"),
-  [compare(point, folderTree)]: entry("A", "a"),
+  [compareFolder(point)]: entry("A", "a"),
   [promisor]: nothing
-})
+}
 
 const lines = (ids: readonly string[]) => ids.map((commit) => `${commit}\n`).join("")
 
@@ -75,7 +75,7 @@ it.effect.prop(
   ({ answer, isSecond, mergeBase, name, uncommitted }) =>
     Effect.gen(function*() {
       const error = yield* Effect.flip(ask(
-        (folder) => ({ ...usual(folder), [lookUp(name)]: noCommit[answer] ?? nothing }),
+        { ...usual, [lookUp(name)]: noCommit[answer] ?? nothing },
         { mergeBase, ...isSecond ? { from: "main", to: name } : { from: name, uncommitted } }
       ))
       expect(error).toMatchObject({ method: "changes", reason: new CommitNotFound({ name }) })
@@ -88,7 +88,7 @@ it.effect.each([{ from: "main" }, { from: "main", mergeBase: true, uncommitted: 
   (options) =>
     Effect.gen(function*() {
       const error = yield* Effect.flip(
-        ask((folder) => ({ ...usual(folder), [lookUp("HEAD")]: nothing }), options)
+        ask({ ...usual, [lookUp("HEAD")]: nothing }, options)
       )
       expect(error).toMatchObject({ method: "changes", reason: new CommitNotFound({ name: "HEAD" }) })
     }),
@@ -129,18 +129,18 @@ describe("git.changes with mergeBase", () => {
         const { options, second } = withMergeBase[compared]
         const points = [point, id("d"), id("e")].slice(0, count)
         const first = cutFirst.map((isCut, index) => ({ id: index.toString(16).padStart(40, "0"), isCut }))
-        const cut = [...cutPoints ? points : [], ...first.filter(({ isCut }) => isCut).map((commit) => commit.id)]
         const seen = yield* ask(
-          (folder) => ({
-            ...usual(folder),
+          {
+            ...usual,
             [lookUp("other")]: `${other}\n`,
             [compare(point, other)]: entry("A", "a"),
             [`merge-base --all ${main} ${second}`]: count === 0 ? nothing : lines(points),
-            [firstCommits([main, second], points)]: lines(first.map((commit) => commit.id))
-          }),
-          options,
-          // A complete repository has no such file.
-          cut.length === 0 ? {} : { "store/shallow": lines(cut) }
+            [firstCommits([main, second], points)]: lines(first.map((commit) => commit.id)),
+            [isShallow]: `${String(cutPoints || cutFirst.includes(true))}\n`,
+            // Git lists a commit without its parents when the clone lacks them, and shows it as it was written.
+            ...Object.fromEntries(first.map((commit) => [show(commit.id), written(commit.isCut ? [id("f")] : [])]))
+          },
+          options
         ).pipe(
           Effect.map(({ before }): object => before),
           Effect.catch(({ reason }) => Effect.succeed(reason))
@@ -156,14 +156,15 @@ describe("git.changes with mergeBase", () => {
     ({ before }) =>
       Effect.gen(function*() {
         const comparison = yield* ask(
-          (folder) => ({
-            ...usual(folder),
+          {
+            ...usual,
             [branchPoints]: `${before}\n`,
             [compare(before, head)]: "",
-            [firstCommits([main, head], [before])]: `${id("f")}\n`
-          }),
-          { from: "main", mergeBase: true },
-          { "store/shallow": `${id("f")}\n` }
+            [firstCommits([main, head], [before])]: `${id("f")}\n`,
+            [isShallow]: "true\n",
+            [show(id("f"))]: written([id("e")])
+          },
+          { from: "main", mergeBase: true }
         )
         expect(comparison.before).toStrictEqual({ _tag: "Commit", id: before })
       }),
@@ -173,15 +174,13 @@ describe("git.changes with mergeBase", () => {
 
 it.effect.fails("git.changes fails with IncompleteHistory, when a clone lacks the parent of the current commit", () =>
   Effect.gen(function*() {
-    const error = yield* Effect.flip(ask(
-      (folder) => ({
-        ...usual(folder),
-        "-C . write-tree": `${headTree}\n`,
-        [`rev-parse --verify --quiet ${head}^1`]: nothing
-      }),
-      {},
-      { "store/shallow": `${main}\n${head}\n` }
-    ))
+    const error = yield* Effect.flip(ask({
+      ...usual,
+      [compareFolder(head)]: "",
+      [`rev-parse --verify --quiet ${head}^1`]: nothing,
+      [isShallow]: "true\n",
+      [show(head)]: written([point])
+    }))
     expect(error).toMatchObject({ method: "changes", reason: new IncompleteHistory() })
   }))
 
@@ -193,7 +192,7 @@ it.effect.prop(
     Effect.gen(function*() {
       const refusal = { exitCode: 128, stderr }
       const { run } = testRun(() => Effect.succeed(refusal))
-      const error = yield* Effect.flip(withFolder({}, () => changesWith(run, { from: "main" })))
+      const error = yield* Effect.flip(changesWith(run, { from: "main" }))
       expect(error).toMatchObject({ method: "changes", reason: { _tag: "GitFailed", ...refusal } })
     }),
   { fails: true }
@@ -206,41 +205,38 @@ const isAnswer = (args: readonly string[], exitCode: number) =>
     : exitCode === 128 && args.includes("--end-of-options")
 
 /** Whether a command reads a folder of a commit, which a partial clone may lack. */
-const readsTree = (args: readonly string[]) =>
-  args.includes("diff-tree") || args.some((argument) => argument.endsWith("^{tree}"))
+const readsTree = (args: readonly string[]) => args.includes("diff-tree") || args.includes("diff")
 
 const unreadable = { exitCode: 128, stderr: "fatal: unable to read tree" }
 
 /** Options and answers with which every command that `changes` knows is asked at least once. */
-const everyCommand: readonly { readonly answers: Answers; readonly files: Files; readonly options: ChangesOptions }[] =
-  [
-    {
-      answers: {
-        [firstCommits([main, head], [point])]: "",
-        "-C . ls-files -z -t": "S present\0",
-        "-C . ls-files -z --others --exclude-standard": "nested/\0",
-        "-C nested rev-parse --verify --quiet HEAD": `${id("d")}\n`,
-        "-C . update-index -z --no-skip-worktree --stdin": ""
-      },
-      files: { "nested/.git/HEAD": "", "store/shallow": `${id("f")}\n`, present: "1" },
-      options: { from: "main", mergeBase: true, uncommitted: true }
+const everyCommand: readonly { readonly answers: Answers; readonly options: ChangesOptions }[] = [
+  {
+    answers: {
+      [isShallow]: "true\n",
+      [firstCommits([main, head], [point])]: `${id("f")}\n`,
+      [show(id("f"))]: written([]),
+      [newFiles]: "nested/\0",
+      [nestedHead("nested")]: `${id("d")}\n`
     },
-    {
-      answers: {
-        "-C . write-tree": `${headTree}\n`,
-        [`rev-parse --verify --quiet ${head}^1`]: nothing,
-        "hash-object -t tree --stdin": `${id("3")}\n`,
-        [compare(id("3"), head)]: entry("A", "a")
-      },
-      files: {},
-      options: {}
+    options: { from: "main", mergeBase: true, uncommitted: true }
+  },
+  {
+    answers: {
+      [isShallow]: "true\n",
+      [compareFolder(head)]: "",
+      [`rev-parse --verify --quiet ${head}^1`]: nothing,
+      [show(head)]: written([]),
+      [emptyTree]: `${id("3")}\n`,
+      [compare(id("3"), head)]: entry("A", "a")
     },
-    {
-      answers: { [compare(main, head)]: unreadable },
-      files: {},
-      options: { from: "main" }
-    }
-  ]
+    options: {}
+  },
+  {
+    answers: { [compare(main, head)]: unreadable },
+    options: { from: "main" }
+  }
+]
 
 const everyCall = everyCommand.flatMap((asked) => [true, false].map((isPartial) => ({ ...asked, isPartial })))
 
@@ -250,48 +246,47 @@ it.effect.prop(
   ({ other: reason, stderr }) =>
     Effect.forEach(
       everyCall,
-      ({ answers, files, isPartial, options }) =>
-        withFolder(files, (folder) =>
-          Effect.gen(function*() {
-            const git = runWithAnswers(folder, {
-              ...usual(folder),
-              ...answers,
-              [promisor]: `remote.a.promisor ${String(isPartial)}\nremote.b.promisor false\n`
-            })
-            const refused = { _tag: "GitFailed", ...unreadable }
-            const seen = yield* changesWith(git.run, options).pipe(
-              Effect.as({ _tag: "Succeeded" }),
-              Effect.catch((error) => Effect.succeed(error.reason))
-            )
-            const cannotCompare = isPartial ? { _tag: "MissingContents" } : refused
-            expect(seen).toMatchObject(
-              Object.values(answers).includes(unreadable) ? cannotCompare : { _tag: "Succeeded" }
-            )
+      ({ answers, isPartial, options }) =>
+        Effect.gen(function*() {
+          const git = runWithAnswers({
+            ...usual,
+            ...answers,
+            [promisor]: `remote.a.promisor ${String(isPartial)}\nremote.b.promisor false\n`
+          })
+          const refused = { _tag: "GitFailed", ...unreadable }
+          const seen = yield* changesWith(git.run, options).pipe(
+            Effect.as({ _tag: "Succeeded" }),
+            Effect.catch((error) => Effect.succeed(error.reason))
+          )
+          const cannotCompare = isPartial ? { _tag: "MissingContents" } : refused
+          expect(seen).toMatchObject(
+            Object.values(answers).includes(unreadable) ? cannotCompare : { _tag: "Succeeded" }
+          )
 
-            expect(git.calls.map(({ args }) => keyOf(folder, args))).toEqual(
-              expect.arrayContaining(Object.keys(answers))
-            )
+          expect(git.calls.map((call) => keyOf(call))).toEqual(
+            expect.arrayContaining(Object.keys(answers))
+          )
 
-            /** Calls `changes` once more, where one call ends in this way. */
-            const failAt = (failing: number, ending: Effect.Effect<Answer, GitError>) => {
-              const { calls, run } = testRun((call) =>
-                calls.length === failing + 1 ? ending : git.run(call.args, call.options)
+          /** Calls `changes` once more, where one call ends in this way. */
+          const failAt = (failing: number, ending: Effect.Effect<Answer, GitError>) => {
+            const { calls, run } = testRun((call) =>
+              calls.length === failing + 1 ? ending : git.run(call.args, call.options)
+            )
+            return Effect.flip(changesWith(run, options))
+          }
+          for (const [failing, { args }] of [...git.calls.entries()]) {
+            const failed = yield* failAt(failing, Effect.fail(new GitError({ method: "run", reason })))
+            expect(failed).toStrictEqual(new GitError({ method: "changes", reason }))
+            for (const exitCode of [1, 128, 129].filter((code) => !isAnswer(args, code))) {
+              const ended = yield* failAt(failing, Effect.succeed({ exitCode, stderr }))
+              const isMissing = isPartial && readsTree(args)
+              expect(ended.method).toBe("changes")
+              expect(ended.reason).toStrictEqual(
+                isMissing ? new MissingContents() : new GitFailed({ args, exitCode, stderr })
               )
-              return Effect.flip(changesWith(run, options))
             }
-            for (const [failing, { args }] of [...git.calls.entries()]) {
-              const failed = yield* failAt(failing, Effect.fail(new GitError({ method: "run", reason })))
-              expect(failed).toStrictEqual(new GitError({ method: "changes", reason }))
-              for (const exitCode of [1, 128, 129].filter((code) => !isAnswer(args, code))) {
-                const ended = yield* failAt(failing, Effect.succeed({ exitCode, stderr }))
-                const isMissing = isPartial && readsTree(args)
-                expect(ended.method).toBe("changes")
-                expect(ended.reason).toStrictEqual(
-                  isMissing ? new MissingContents() : new GitFailed({ args, exitCode, stderr })
-                )
-              }
-            }
-          }))
+          }
+        })
     ),
   { arbitrary: { runs: 8 }, fails: true }
 )

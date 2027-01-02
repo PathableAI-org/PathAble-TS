@@ -1,185 +1,195 @@
 import { describe, expect, it } from "@effect/vitest"
 import { Effect, Schema } from "effect"
-import type { ChangesOptions, ComparedState } from "../../src/git/changes.js"
+import type { Change, ChangesOptions, ComparedState } from "../../src/git/changes.js"
 import {
   type Answers,
   ask,
   compare,
+  compareFolder,
   emptyTree,
   entry,
-  type Files,
   firstCommits,
-  type Folder,
-  folderAs,
   id,
   Ids,
+  isShallow,
   lookUp,
+  nestedHead,
+  newFiles,
   nothing,
-  places
+  repository,
+  show,
+  written
 } from "./changes.setup.js"
 
-const [head, other, parent] = [id("a"), id("b"), id("c")]
-const [folderTree, headTree, noFiles] = [id("1"), id("2"), id("3")]
+const [head, parent, noFiles] = [id("a"), id("b"), id("c")]
 
 const commit = (commitId: string): ComparedState => ({ _tag: "Commit", id: commitId })
 const empty: ComparedState = { _tag: "Empty" }
 const uncommitted: ComparedState = { _tag: "Uncommitted" }
 
-/** The answers in a repository with a current commit, its parent and uncommitted changes. */
-const usual = (folder: Folder): Answers => ({
-  ...places(folder),
-  ...folderAs(folder, folderTree),
+/** The answers in a repository with a current commit, its parent and an edit. Each comparison finds another path. */
+const usual: Answers = {
+  ...repository,
   [lookUp("HEAD")]: `${head}\n`,
-  [`rev-parse ${head}^{tree}`]: `${headTree}\n`,
   [`rev-parse --verify --quiet ${head}^1`]: `${parent}\n`,
-  [emptyTree]: `${noFiles}\n`
-})
+  [show(head)]: written([parent]),
+  [emptyTree]: `${noFiles}\n`,
+  [compareFolder(head)]: entry("M", "edited"),
+  [compareFolder(noFiles)]: entry("A", "staged"),
+  [compare(parent, head)]: entry("M", "committed"),
+  [compare(noFiles, head)]: entry("A", "first")
+}
 
 interface Case {
   readonly title: string
   readonly options: ChangesOptions
   /** What differs from the usual answers. */
   readonly answers?: Answers
-  readonly files?: Files
-  /** The IDs between which Git must be asked what differs. */
-  readonly compared: readonly [string, string]
   readonly sides: readonly [ComparedState, ComparedState]
+  readonly changes: readonly Change[]
 }
 
-describe("git.changes without from asks Git what differs between the right two sides, and names them", () => {
+describe("git.changes without from compares the right two sides, and names them", () => {
   const withoutCommit = { [lookUp("HEAD")]: nothing }
-  // The folder holds what the current commit does.
-  const clean = { "-C . write-tree": `${headTree}\n` }
+  const clean = { [compareFolder(head)]: "" }
+  const first = { [`rev-parse --verify --quiet ${head}^1`]: nothing, [show(head)]: written([]) }
+  const cut = { [`rev-parse --verify --quiet ${head}^1`]: nothing, [isShallow]: "true\n" }
+  const edited: Change = { path: "edited", change: "modified" }
+  const committed: Change = { path: "committed", change: "modified" }
   const cases: readonly Case[] = [
     {
       title: "without options, when there are uncommitted changes",
       options: {},
-      compared: [head, folderTree],
-      sides: [commit(head), uncommitted]
+      sides: [commit(head), uncommitted],
+      changes: [edited]
+    },
+    {
+      title: "without options, when there is only a new file",
+      options: {},
+      answers: { ...clean, [newFiles]: "new\0" },
+      sides: [commit(head), uncommitted],
+      changes: [{ path: "new", change: "added" }]
     },
     {
       title: "without options, when there are no uncommitted changes",
       options: {},
       answers: clean,
-      compared: [parent, head],
-      sides: [commit(parent), commit(head)]
+      sides: [commit(parent), commit(head)],
+      changes: [committed]
+    },
+    {
+      title: "without options, when there is only a new repository without a commit",
+      options: {},
+      answers: { ...clean, [newFiles]: "nested/\0", [nestedHead("nested")]: nothing },
+      sides: [commit(parent), commit(head)],
+      changes: [committed]
     },
     {
       title: "without options, when there are no uncommitted changes to the first commit",
       options: {},
-      answers: { ...clean, [`rev-parse --verify --quiet ${head}^1`]: nothing },
-      compared: [noFiles, head],
-      sides: [empty, commit(head)]
+      answers: { ...clean, ...first },
+      sides: [empty, commit(head)],
+      changes: [{ path: "first", change: "added" }]
     },
     {
       title: "without options, when a clone lacks commits, but not the parent of the current one",
       options: {},
-      answers: { ...clean, [`rev-parse --verify --quiet ${head}^1`]: nothing },
-      files: { "store/shallow": `${other}\n` },
-      compared: [noFiles, head],
-      sides: [empty, commit(head)]
+      answers: { ...clean, ...first, [isShallow]: "true\n" },
+      sides: [empty, commit(head)],
+      changes: [{ path: "first", change: "added" }]
     },
     {
       title: "without options, when nothing is committed yet",
       options: {},
       answers: withoutCommit,
-      compared: [noFiles, folderTree],
-      sides: [empty, uncommitted]
+      sides: [empty, uncommitted],
+      changes: [{ path: "staged", change: "added" }]
     },
     {
       title: "without options, when a clone lacks the parent of the current commit, which nothing needs",
       options: {},
-      answers: { [`rev-parse --verify --quiet ${head}^1`]: nothing },
-      files: { "store/shallow": `${head}\n` },
-      compared: [head, folderTree],
-      sides: [commit(head), uncommitted]
+      answers: cut,
+      sides: [commit(head), uncommitted],
+      changes: [edited]
     },
     {
       title: "with uncommitted set to false, when there are no uncommitted changes",
       options: { uncommitted: false },
       answers: clean,
-      compared: [parent, head],
-      sides: [commit(parent), commit(head)]
+      sides: [commit(parent), commit(head)],
+      changes: [committed]
     },
     {
       title: "with uncommitted set to false, which is the same as without it",
       options: { uncommitted: false },
-      compared: [head, folderTree],
-      sides: [commit(head), uncommitted]
+      sides: [commit(head), uncommitted],
+      changes: [edited]
     },
     {
       title: "with uncommitted, when there are no uncommitted changes",
       options: { uncommitted: true },
       answers: clean,
-      compared: [head, headTree],
-      sides: [commit(head), uncommitted]
+      sides: [commit(head), uncommitted],
+      changes: []
     },
     {
       title: "with uncommitted, when nothing is committed yet",
       options: { uncommitted: true },
       answers: withoutCommit,
-      compared: [noFiles, folderTree],
-      sides: [empty, uncommitted]
+      sides: [empty, uncommitted],
+      changes: [{ path: "staged", change: "added" }]
     }
   ]
 
   it.effect.each(cases)(
     "$title",
-    ({ answers, compared: [before, after], files, options, sides }) =>
+    ({ answers, changes, options, sides: [before, after] }) =>
       Effect.gen(function*() {
-        const comparison = yield* ask(
-          (folder) => ({ ...usual(folder), ...answers, [compare(before, after)]: entry("A", "a") }),
-          options,
-          files
-        )
-        expect(comparison).toStrictEqual({
-          before: sides[0],
-          after: sides[1],
-          changes: [{ path: "a", change: "added" }]
-        })
+        const comparison = yield* ask({ ...usual, ...answers }, options)
+        expect(comparison).toStrictEqual({ before, after, changes })
       }),
     { fails: true }
   )
 })
 
-const isSet = Schema.optional(Schema.Boolean)
-const FromOptions = Schema.Union([
-  Schema.Struct({ from: Schema.Literal("main"), mergeBase: isSet, uncommitted: isSet }),
-  Schema.Struct({ from: Schema.Literal("main"), mergeBase: isSet, to: Schema.Literal("other") })
-])
+/** What `from` can be compared with. */
+const seconds = {
+  commit: { options: { to: "other" }, needsCurrent: false },
+  "the current commit": { options: {}, needsCurrent: true },
+  // The branch point is then between `from` and the current commit.
+  "the folder": { options: { uncommitted: true }, needsCurrent: false }
+} as const
 
 it.effect.prop(
   "git.changes compares from the commit that from names or the branch point, with the folder, to or the current commit",
   {
-    ids: Ids.check(Schema.isBetweenLength(5, 5)),
-    isClean: Schema.Boolean,
+    ids: Ids.check(Schema.isBetweenLength(4, 4)),
     isEmpty: Schema.Boolean,
-    options: FromOptions
+    mergeBase: Schema.Boolean,
+    with: Schema.Literals(["commit", "the current commit", "the folder"])
   },
-  ({ ids, isClean, isEmpty, options }) =>
+  ({ ids, isEmpty, mergeBase, with: name }) =>
     Effect.gen(function*() {
-      const [current = "", from = "", to = "", split = "", tree = ""] = ids
-      const isFolder = "uncommitted" in options && options.uncommitted === true
-      const second = "to" in options ? to : current
-      // Neither of these compares with the current commit.
-      const needsNoCurrent = "to" in options || (isFolder && options.mergeBase !== true)
+      const [current = "", from = "", to = "", split = ""] = ids
+      const { needsCurrent, options } = seconds[name]
+      const second = name === "commit" ? to : current
+      const before = mergeBase ? split : from
+      const isNeeded = needsCurrent || (mergeBase && name === "the folder")
       const comparison = yield* ask(
-        (folder) => ({
-          ...places(folder),
-          ...folderAs(folder, tree),
-          [lookUp("HEAD")]: isEmpty && needsNoCurrent ? nothing : `${current}\n`,
+        {
+          ...repository,
+          [lookUp("HEAD")]: isEmpty && !isNeeded ? nothing : `${current}\n`,
           [lookUp("main")]: `${from}\n`,
           [lookUp("other")]: `${to}\n`,
-          [`rev-parse ${current}^{tree}`]: `${isClean ? tree : headTree}\n`,
           [`merge-base --all ${from} ${second}`]: `${split}\n`,
           [firstCommits([from, second], [split])]: "",
-          [compare(options.mergeBase === true ? split : from, isFolder ? tree : second)]: entry("A", "a")
-        }),
-        options
+          [name === "the folder" ? compareFolder(before) : compare(before, second)]: entry("A", "a")
+        },
+        { from: "main", mergeBase, ...options }
       )
       expect(comparison).toStrictEqual({
-        before: commit(options.mergeBase === true ? split : from),
-        after: isFolder ? uncommitted : commit(second),
+        before: commit(before),
+        after: name === "the folder" ? uncommitted : commit(second),
         changes: [{ path: "a", change: "added" }]
       })
     }),

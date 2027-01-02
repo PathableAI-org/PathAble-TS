@@ -95,8 +95,9 @@ These add to [Tests](../../.agents/planning.md#tests) in the planning file.
   repository or check its state, use them in the steps in place of `git`. Never use the function under test to create or
   check the repository of its own test, because one fault could then be wrong in both places and pass.
 - Every method of the service but `run` is built on `run`: `src/git/changes.ts` exports `makeChanges(run)`. `run` is its
-  only input, and the effect that the method returns may need `FileSystem` and `Path`.
-- Test such a method with `testRun`, in `tests/git/test-run.ts`, and no repository: that it asks Git the right commands,
+  only input. A method asks Git before it reads or writes a file itself. When it must, its effect needs Effect's
+  `FileSystem`, and its tests provide a test version of that.
+- Test such a method with `testRun`, in `tests/git/test-run.ts`, without a repository or the real file system: that it asks Git the right commands,
   and what it makes of each answer and each failure. Answer only the right commands, so that any other one ends the test,
   and leave their order and number open. Try each command on a real Git before you write its answer down. That the
   commands together give the right result in a real repository is for the scenarios of the executable's command to show.
