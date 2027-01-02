@@ -74,7 +74,7 @@ describe("git.changes without from asks Git what differs between the right two s
       title: "without options, when a clone lacks commits, but not the parent of the current one",
       options: {},
       answers: { ...clean, [`rev-parse --verify --quiet ${head}^1`]: nothing },
-      files: { ".git/shallow": `${other}\n` },
+      files: { "store/shallow": `${other}\n` },
       compared: [noFiles, head],
       sides: [empty, commit(head)]
     },
@@ -89,7 +89,7 @@ describe("git.changes without from asks Git what differs between the right two s
       title: "without options, when a clone lacks the parent of the current commit, which nothing needs",
       options: {},
       answers: { [`rev-parse --verify --quiet ${head}^1`]: nothing },
-      files: { ".git/shallow": `${head}\n` },
+      files: { "store/shallow": `${head}\n` },
       compared: [head, folderTree],
       sides: [commit(head), uncommitted]
     },
@@ -160,8 +160,8 @@ it.effect.prop(
       const [current = "", from = "", to = "", split = "", tree = ""] = ids
       const isFolder = "uncommitted" in options && options.uncommitted === true
       const second = "to" in options ? to : current
-      // Nothing needs the current commit to compare these two.
-      const needsNoCurrent = isFolder && options.mergeBase !== true
+      // Neither of these compares with the current commit.
+      const needsNoCurrent = "to" in options || (isFolder && options.mergeBase !== true)
       const comparison = yield* ask(
         (folder) => ({
           ...places(folder),

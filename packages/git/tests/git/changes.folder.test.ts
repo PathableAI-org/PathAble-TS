@@ -1,7 +1,7 @@
 import { describe, expect, it } from "@effect/vitest"
 import { Effect, Schema } from "effect"
 import { existsSync, readdirSync, readFileSync, statSync, utimesSync } from "node:fs"
-import { join } from "node:path"
+import { dirname, join } from "node:path"
 import {
   type Answers,
   changesWith,
@@ -55,9 +55,9 @@ const inputOf = (command: string, files: Files, answers: Answers) =>
 
 describe("git.changes stages everything in a copy of the index", () => {
   it.effect.fails("with the content and the times of the real one, by which Git finds an edit", () =>
-    withFolder({ ".git/index": content }, (folder) =>
+    withFolder({ "store/index": content }, (folder) =>
       Effect.gen(function*() {
-        const index = join(folder.root, ".git/index")
+        const index = join(folder.store, "index")
         utimesSync(index, time, time)
         const found: unknown[] = []
         yield* record(folder, {
@@ -87,11 +87,11 @@ describe("git.changes stages everything in a copy of the index", () => {
       })))
 
   it.effect.fails("and leaves the folder as it was", () =>
-    withFolder({ ".git/index": "the index", a: "1" }, (folder) =>
+    withFolder({ "store/index": "the index", a: "1" }, (folder) =>
       Effect.gen(function*() {
-        const before = readdirSync(folder.root, { recursive: true })
+        const before = readdirSync(dirname(folder.root), { recursive: true })
         yield* record(folder)
-        expect(readdirSync(folder.root, { recursive: true })).toStrictEqual(before)
+        expect(readdirSync(dirname(folder.root), { recursive: true })).toStrictEqual(before)
       })))
 
   it.effect.fails("and compares the folder where its new objects are", () =>
@@ -113,7 +113,7 @@ describe("git.changes stages everything in a copy of the index", () => {
       })))
 
   it.effect.fails("and leaves no temporary file when Git fails", () =>
-    withFolder({ ".git/index": "the index" }, (folder) =>
+    withFolder({ "store/index": "the index" }, (folder) =>
       Effect.gen(function*() {
         const used: string[] = []
         yield* Effect.flip(record(folder, {
@@ -134,6 +134,15 @@ describe("git.changes stages", () => {
     Effect.gen(function*() {
       expect(yield* inputOf(add, {}, {})).toStrictEqual([":/"])
     }))
+
+  it.effect.fails("after Git is told not to skip a path, and before it writes the tree", () =>
+    withFolder({ present: "1" }, (folder) =>
+      Effect.gen(function*() {
+        const calls = yield* record(folder, { "-C . ls-files -z -t": "S present\0", [keepPresent]: "" })
+        const steps = ["update-index", "add", "write-tree"]
+        const order = calls.flatMap(({ args }) => steps.filter((step) => args.includes(step)))
+        expect(order).toStrictEqual(steps)
+      })))
 
   it.effect.prop(
     "a path that Git was told to skip, when it is in the folder after all",
@@ -158,21 +167,28 @@ describe("git.changes stages", () => {
     "every new path, but nothing of a nested repository without a commit",
     [Schema.Array(Schema.Struct({
       file: Schema.optional(Name),
+      // As in a linked worktree, where `.git` is a file.
+      isLinked: Schema.Boolean,
       kind: Schema.Literals(["folder", "repository", "repository without a commit"]),
       name: Name,
       parents: Schema.Literals(["", "deep/", "very/deep/"])
     }))],
     ([places]) =>
       Effect.gen(function*() {
-        const found = places.map(({ file, kind, name, parents }, index) => {
+        const found = places.map(({ file, isLinked, kind, name, parents }, index) => {
           const folder = `${parents}${String(index)}${name}`
           const inFolder = `${folder}/sub/f${file ?? ""}`
-          return { folder, kind, path: file === undefined && kind !== "folder" ? `${folder}/` : inFolder }
+          return {
+            folder,
+            git: isLinked ? ".git" : ".git/HEAD",
+            kind,
+            path: file === undefined && kind !== "folder" ? `${folder}/` : inFolder
+          }
         })
         const repositories = found.filter(({ kind }) => kind !== "folder")
         const input = yield* inputOf(
           add,
-          Object.fromEntries([".", ...repositories.map(({ folder }) => folder)].map((at) => [`${at}/.git/HEAD`, ""])),
+          Object.fromEntries(repositories.map(({ folder, git }) => [`${folder}/${git}`, ""])),
           {
             "-C . ls-files -z --others --exclude-standard": found.map(({ path }) => `${path}\0`).join(""),
             ...Object.fromEntries(repositories.map(({ folder, kind }) => [

@@ -28,7 +28,9 @@ const Name = Schema.Union([
 ])
 const Changes = Schema.Array(Schema.Struct({
   path: Name,
-  change: Schema.Literals(["added", "deleted", "modified", "type-changed"])
+  change: Schema.Literals(["added", "deleted", "modified", "type-changed"]),
+  // A file, a link and a nested repository.
+  mode: Schema.Literals(["100644", "120000", "160000"])
 }))
 
 it.effect.prop(
@@ -38,7 +40,7 @@ it.effect.prop(
     changes
   ]) =>
     Effect.gen(function*() {
-      const found = yield* list(changes.map(({ change, path }) => entry(letters[change], path)).join(""))
+      const found = yield* list(changes.map(({ change, mode, path }) => entry(letters[change], path, mode)).join(""))
       expect(found.changes).toStrictEqual(changes.map(({ change, path }): Change => ({ change, path })))
     }),
   { fails: true }

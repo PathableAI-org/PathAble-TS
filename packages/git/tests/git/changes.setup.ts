@@ -10,16 +10,19 @@ import { type Answer, type Call, testRun } from "./test-run.js"
 /** What Git answers to each command, or how `run` fails. Its key is the arguments, as {@link keyOf} writes them. */
 export type Answers = Readonly<Record<string, string | Answer | GitError | ((call: Call) => string | Answer)>>
 
-/** The folder that stands for the one that Git works in. No Git ever runs there. */
+/** The folders that stand for a linked worktree, whose index, objects and list of cuts are not in `.git`. No Git runs. */
 export interface Folder {
+  /** The folder that Git works in. */
   readonly root: string
+  /** Where Git keeps its own files. */
+  readonly store: string
 }
 
 /**
  * A command as text: its arguments with spaces between them. The settings before it (`-c`) are left out, and the folder
  * of the repository is written as `.`, as in `-C . write-tree`.
  */
-const keyOf = ({ root }: Folder, args: readonly string[]): string => {
+const keyOf = ({ root }: Pick<Folder, "root">, args: readonly string[]): string => {
   const [first = "", second = "", ...rest] = args
   if (first === "-c") return keyOf({ root }, rest)
   return [first, second, ...rest]
@@ -39,9 +42,9 @@ export const envOf = ({ settings: { env = {} } }: Call) => ({
 })
 
 /** What is wrong with the surroundings of a command, where `tree` is the folder as it is now. */
-const mistakeIn = ({ root }: Folder, key: string, tree: string, call: Call) => {
+const mistakeIn = ({ root, store }: Folder, key: string, tree: string, call: Call) => {
   const { index, objects, otherObjects, protocols } = envOf(call)
-  const isOutside = (path: string) => isAbsolute(path) && !path.startsWith(root)
+  const isOutside = (path: string) => isAbsolute(path) && !path.startsWith(root) && !path.startsWith(store)
   const stages = key.startsWith("-C . ")
   const needsObjects = stages || (key.startsWith("diff-tree") && key.includes(tree))
   const rules = [
@@ -56,7 +59,7 @@ const mistakeIn = ({ root }: Folder, key: string, tree: string, call: Call) => {
     // Git reads a quoted path, because a folder's name may hold the character that separates two of them.
     {
       mistake: "does not find the new objects beside the real ones",
-      isKept: !needsObjects || (isOutside(objects) && otherObjects === JSON.stringify(join(root, ".git/objects")))
+      isKept: !needsObjects || (isOutside(objects) && otherObjects === JSON.stringify(join(store, "objects")))
     }
   ]
   return rules.find(({ isKept }) => !isKept)?.mistake
@@ -82,24 +85,27 @@ export const runWithAnswers = (folder: Folder, answers: Answers) =>
 /** Calls `changes` on a given `run`. Every test calls it here, so that a change to how it is built touches one place. */
 export const changesWith = (run: Git["Service"]["run"], options?: ChangesOptions) => makeChanges(run)(options)
 
-/** Files of the folder, by path. */
+/** Files of the folder, by path. Those under `store/` are where Git keeps its own. */
 export type Files = Readonly<Record<string, string | Uint8Array>>
 
 /** Writes files into a temporary folder that is removed after the test, and does something there. */
 export const withFolder = <A, E, R>(files: Files, use: (folder: Folder) => Effect.Effect<A, E, R>) =>
   Effect.acquireUseRelease(
     Effect.sync((): Folder => {
-      const root = realpathSync(mkdtempSync(join(tmpdir(), "changes-")))
-      for (const [name, content] of Object.entries(files)) {
-        mkdirSync(dirname(join(root, name)), { recursive: true })
-        writeFileSync(join(root, name), content)
+      const both = realpathSync(mkdtempSync(join(tmpdir(), "changes-")))
+      const [root, store] = [join(both, "folder"), join(both, "store")]
+      mkdirSync(store)
+      for (const [name, content] of Object.entries({ ".git": `gitdir: ${store}\n`, ...files })) {
+        const path = name.startsWith("store/") ? join(both, name) : join(root, name)
+        mkdirSync(dirname(path), { recursive: true })
+        writeFileSync(path, content)
       }
-      return { root }
+      return { root, store }
     }),
     use,
     ({ root }) =>
       Effect.sync(() => {
-        rmSync(root, { force: true, recursive: true })
+        rmSync(dirname(root), { force: true, recursive: true })
       })
   ).pipe(Effect.provide(NodeServices.layer))
 
@@ -133,14 +139,15 @@ export const compare = (before: string, after: string) =>
 export const emptyTree = "hash-object -t tree --stdin"
 
 /** What Git writes for one path that differs. Only the letter and the path matter to `changes`. */
-export const entry = (letter: string, path: string) => `:100644 100644 ${id("0")} ${id("0")} ${letter}\0${path}\0`
+export const entry = (letter: string, path: string, mode = "100644") =>
+  `:${mode} ${mode} ${id("0")} ${id("0")} ${letter}\0${path}\0`
 
 /** The command that asks where Git keeps a file of its own, and the answer. */
-const place = ({ root }: Folder, name: string) => ({
-  [`rev-parse --path-format=absolute --git-path ${name}`]: `${root}/.git/${name}\n`
+const place = ({ store }: Folder, name: string) => ({
+  [`rev-parse --path-format=absolute --git-path ${name}`]: `${store}/${name}\n`
 })
 
-/** The answers about the repository itself. The file `.git/shallow` lists the commits whose parents a clone lacks. */
+/** The answers about the repository itself. The file `store/shallow` lists the commits whose parents a clone lacks. */
 export const places = (folder: Folder): Answers => place(folder, "shallow")
 
 /** The answers while the folder as it is becomes a tree with the given ID. */
