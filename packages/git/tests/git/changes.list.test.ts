@@ -34,7 +34,9 @@ const Name = Schema.Union([
     "\u{1f600}",
     "\uff5e",
     "in/a",
-    "-x"
+    "-x",
+    // An accent of its own, which must not be joined with the letter.
+    "e\u0301"
   ]),
   // Git's paths neither start nor end with a slash.
   Schema.String.check(Schema.isPattern(/^(?!\/)[^\0\ud800-\udfff]+(?<!\/)$/u))
@@ -113,6 +115,15 @@ it.effect.prop(
     }),
   { fails: true }
 )
+
+it.effect.fails("git.changes keeps a byte order mark in the first name, and orders names by bytes, not by UTF-16", () =>
+  Effect.gen(function*() {
+    const { changes } = yield* ask(
+      { ...commits, [compareFolder(main)]: entry("M", "\u{1f600}"), [newFiles]: "\ufeffmark\0\uff5e\0" },
+      { from: "main", uncommitted: true }
+    )
+    expect(changes.map(({ path }) => path)).toStrictEqual(["\ufeffmark", "\uff5e", "\u{1f600}"])
+  }))
 
 const Ascii = Schema.String.check(Schema.isPattern(/^[ -.0-~]*$/))
 

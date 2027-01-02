@@ -59,13 +59,14 @@ const noCommit = [
   // So it ends for `main@{5}`, when the branch has moved fewer times.
   { exitCode: 128, stderr: "fatal: no such ref" },
   // So it ends for a name that starts with `^`.
-  { stdout: `^${head}\n` }
+  { stdout: `^${head}\n` },
+  { stdout: lines([head, main]) }
 ]
 
 it.effect.prop(
   "git.changes fails with CommitNotFound for any name that does not lead to one commit",
   {
-    answer: Schema.Literals([0, 1, 2]),
+    answer: Schema.Literals([0, 1, 2, 3]),
     isSecond: Schema.Boolean,
     mergeBase: Schema.Boolean,
     // Git must not read a name as an option.
@@ -83,7 +84,11 @@ it.effect.prop(
   { fails: true }
 )
 
-it.effect.each([{ from: "main" }, { from: "main", mergeBase: true, uncommitted: true }])(
+it.effect.each([
+  { from: "main" },
+  { from: "main", mergeBase: true },
+  { from: "main", mergeBase: true, uncommitted: true }
+])(
   "git.changes fails with CommitNotFound for HEAD, when %o needs it and nothing is committed yet",
   (options) =>
     Effect.gen(function*() {
@@ -184,16 +189,19 @@ it.effect.fails("git.changes fails with IncompleteHistory, when a clone lacks th
     expect(error).toMatchObject({ method: "changes", reason: new IncompleteHistory() })
   }))
 
-// For a name that leads to no commit, Git ends with the same exit code.
 it.effect.prop(
-  "git.changes fails with Git's own message, when Git refuses every command",
-  [Schema.String],
-  ([stderr]) =>
+  "git.changes fails with the reason why Git answers nothing, and not with CommitNotFound for the name",
+  [Schema.Union([GitFailed, GitNotStarted, GitTimedOut, RepositoryNotFound])],
+  ([reason]) =>
     Effect.gen(function*() {
-      const refusal = { exitCode: 128, stderr }
-      const { run } = testRun(() => Effect.succeed(refusal))
+      // Git ends a question about a name with the same exit code when it refuses the repository.
+      const { run } = testRun((call) =>
+        keyOf(call) === lookUp("main")
+          ? Effect.succeed({ exitCode: 128 })
+          : Effect.fail(new GitError({ method: "run", reason }))
+      )
       const error = yield* Effect.flip(changesWith(run, { from: "main" }))
-      expect(error).toMatchObject({ method: "changes", reason: { _tag: "GitFailed", ...refusal } })
+      expect(error).toStrictEqual(new GitError({ method: "changes", reason }))
     }),
   { fails: true }
 )
@@ -213,7 +221,6 @@ const unreadable = { exitCode: 128, stderr: "fatal: unable to read tree" }
 const everyCommand: readonly { readonly answers: Answers; readonly options: ChangesOptions }[] = [
   {
     answers: {
-      [isShallow]: "true\n",
       [firstCommits([main, head], [point])]: `${id("f")}\n`,
       [show(id("f"))]: written([]),
       [newFiles]: "nested/\0",
@@ -223,7 +230,6 @@ const everyCommand: readonly { readonly answers: Answers; readonly options: Chan
   },
   {
     answers: {
-      [isShallow]: "true\n",
       [compareFolder(head)]: "",
       [`rev-parse --verify --quiet ${head}^1`]: nothing,
       [show(head)]: written([]),
@@ -238,7 +244,9 @@ const everyCommand: readonly { readonly answers: Answers; readonly options: Chan
   }
 ]
 
-const everyCall = everyCommand.flatMap((asked) => [true, false].map((isPartial) => ({ ...asked, isPartial })))
+const everyCall = everyCommand.flatMap((asked) =>
+  [[true, false], [false, true], [false, false]].map((promisors) => ({ ...asked, promisors }))
+)
 
 it.effect.prop(
   "git.changes fails with any reason of run, whichever call fails, or MissingContents when a partial clone lacks a folder",
@@ -246,12 +254,14 @@ it.effect.prop(
   ({ other: reason, stderr }) =>
     Effect.forEach(
       everyCall,
-      ({ answers, isPartial, options }) =>
+      ({ answers, options, promisors }) =>
         Effect.gen(function*() {
+          const isPartial = promisors.includes(true)
           const git = runWithAnswers({
             ...usual,
             ...answers,
-            [promisor]: `remote.a.promisor ${String(isPartial)}\nremote.b.promisor false\n`
+            [isShallow]: "true\n",
+            [promisor]: promisors.map((is, index) => `remote.r${String(index)}.promisor ${String(is)}\n`).join("")
           })
           const refused = { _tag: "GitFailed", ...unreadable }
           const seen = yield* changesWith(git.run, options).pipe(

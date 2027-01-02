@@ -10,38 +10,30 @@ const root = "/the/repository"
 
 /**
  * A call as text: its arguments with spaces between them, after the folder in the repository that it is for, if any.
- * That folder is a setting, because `run` then also removes the variables that name the outer repository. Git's `-C`
- * does not.
+ * That folder is a setting, because `run` then also removes the inherited variables that name the outer repository.
+ * Git's `-C` does not.
  */
 export const keyOf = ({ args, settings: { folder } }: Call): string => {
-  const command = args.filter((argument) => argument !== "--no-optional-locks").join(" ")
+  const command = args.join(" ")
   if (folder === undefined) return command
   return folder.startsWith(`${root}/`)
     ? `(in ${folder.slice(root.length + 1).replace(/\/$/, "")}) ${command}`
     : `(in a folder that is not the repository's: ${folder}) ${command}`
 }
 
-/** What is wrong with the surroundings of a call. */
-const mistakeIn = ({ args, settings: { env = {} } }: Call) =>
-  // A partial clone downloads what it lacks, unless every protocol is forbidden.
-  env.GIT_ALLOW_PROTOCOL !== "none"
-    ? "may download"
-    // Git then updates the index, and another Git command fails while that is locked.
-    : args.includes("diff") && env.GIT_OPTIONAL_LOCKS !== "0" && !args.includes("--no-optional-locks")
-    ? "may lock the index"
-    : undefined
-
 /**
  * A `run` that knows only these answers. Any other command ends the test, so a method must ask exactly these. So does a
- * command that may download or lock.
+ * command that may download.
  */
 export const runWithAnswers = (answers: Answers) =>
   testRun((call) => {
     const key = keyOf(call)
     const answer = Object.hasOwn(answers, key) ? answers[key] : undefined
     if (answer === undefined) return Effect.die(new Error(`There is no answer to: git ${key}`))
-    const mistake = mistakeIn(call)
-    if (mistake !== undefined) return Effect.die(new Error(`This command ${mistake}: git ${key}`))
+    // A partial clone downloads what it lacks, unless every protocol is forbidden.
+    if (call.settings.env?.GIT_ALLOW_PROTOCOL !== "none") {
+      return Effect.die(new Error(`This command may download: git ${key}`))
+    }
     return Effect.succeed(typeof answer === "string" ? { stdout: answer } : answer)
   })
 
@@ -115,6 +107,8 @@ export const entry = (letter: string, path: string, mode = "100644") =>
 /** The answers about a repository that is not a shallow clone and whose folder holds no new file. */
 export const repository: Answers = {
   "rev-parse --show-toplevel": `${root}\n`,
+  // Another way to ask whether Git accepts the repository.
+  "rev-parse --git-dir": ".git\n",
   [isShallow]: "false\n",
   [newFiles]: ""
 }

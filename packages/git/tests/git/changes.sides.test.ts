@@ -23,6 +23,8 @@ import {
 
 const [head, parent, noFiles] = [id("a"), id("b"), id("c")]
 
+const long = (digit: string) => digit.repeat(64)
+
 const commit = (commitId: string): ComparedState => ({ _tag: "Commit", id: commitId })
 const empty: ComparedState = { _tag: "Empty" }
 const uncommitted: ComparedState = { _tag: "Uncommitted" }
@@ -71,6 +73,13 @@ describe("git.changes without from compares the right two sides, and names them"
       changes: [{ path: "new", change: "added" }]
     },
     {
+      title: "without options, when there is only a new repository with a commit",
+      options: {},
+      answers: { ...clean, [newFiles]: "nested/\0", [nestedHead("nested")]: `${id("d")}\n` },
+      sides: [commit(head), uncommitted],
+      changes: [{ path: "nested", change: "added" }]
+    },
+    {
       title: "without options, when there are no uncommitted changes",
       options: {},
       answers: clean,
@@ -106,6 +115,25 @@ describe("git.changes without from compares the right two sides, and names them"
       changes: [{ path: "staged", change: "added" }]
     },
     {
+      title: "without options, when nothing is committed yet and the folder is empty",
+      options: {},
+      answers: { ...withoutCommit, [compareFolder(noFiles)]: "" },
+      sides: [empty, uncommitted],
+      changes: []
+    },
+    {
+      title: "without options, when the repository has IDs of SHA-256",
+      options: {},
+      answers: {
+        [lookUp("HEAD")]: `${long("a")}\n`,
+        [compareFolder(long("a"))]: "",
+        [`rev-parse --verify --quiet ${long("a")}^1`]: `${long("b")}\n`,
+        [compare(long("b"), long("a"))]: entry("M", "committed")
+      },
+      sides: [commit(long("b")), commit(long("a"))],
+      changes: [committed]
+    },
+    {
       title: "without options, when a clone lacks the parent of the current commit, which nothing needs",
       options: {},
       answers: cut,
@@ -138,6 +166,13 @@ describe("git.changes without from compares the right two sides, and names them"
       answers: withoutCommit,
       sides: [empty, uncommitted],
       changes: [{ path: "staged", change: "added" }]
+    },
+    {
+      title: "with uncommitted, when nothing is committed yet and the folder is empty",
+      options: { uncommitted: true },
+      answers: { ...withoutCommit, [compareFolder(noFiles)]: "" },
+      sides: [empty, uncommitted],
+      changes: []
     }
   ]
 
@@ -156,6 +191,7 @@ describe("git.changes without from compares the right two sides, and names them"
 const seconds = {
   commit: { options: { to: "other" }, needsCurrent: false },
   "the current commit": { options: {}, needsCurrent: true },
+  "the current commit, with uncommitted set to false": { options: { uncommitted: false }, needsCurrent: true },
   // The branch point is then between `from` and the current commit.
   "the folder": { options: { uncommitted: true }, needsCurrent: false }
 } as const
@@ -166,7 +202,12 @@ it.effect.prop(
     ids: Ids.check(Schema.isBetweenLength(4, 4)),
     isEmpty: Schema.Boolean,
     mergeBase: Schema.Boolean,
-    with: Schema.Literals(["commit", "the current commit", "the folder"])
+    with: Schema.Literals([
+      "commit",
+      "the current commit",
+      "the current commit, with uncommitted set to false",
+      "the folder"
+    ])
   },
   ({ ids, isEmpty, mergeBase, with: name }) =>
     Effect.gen(function*() {
