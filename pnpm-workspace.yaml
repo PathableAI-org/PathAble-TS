@@ -9,11 +9,11 @@ catalog:
   vitest: 5.1.2
 catalogs:
   effect:
-    "@effect/platform-bun": "4.2.2"
-    "@effect/platform-deno": "4.2.2"
-    "@effect/platform-node": "4.2.2"
-    "@effect/vitest": "4.2.2"
-    effect: "4.2.2"
+    "@effect/platform-bun": "4.2.3"
+    "@effect/platform-deno": "4.2.3"
+    "@effect/platform-node": "4.2.3"
+    "@effect/vitest": "4.2.3"
+    effect: "4.2.3"
 
 # Enforce the same one-day cooldown locally and in CI.
 minimumReleaseAge: 1440
