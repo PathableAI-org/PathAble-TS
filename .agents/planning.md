@@ -46,8 +46,9 @@ Go through the `## Hard cases` list in the package's `AGENTS.md`, and add each n
 requirement answers each case that applies to it in one of these ways:
 
 - an acceptance criterion covers it;
-- the Description rules it out;
-- the person decides it. Never settle one by what the code or an underlying tool happens to do.
+- the condition of a criterion, or the definition of a term that the criteria use, leaves it out;
+- the person decides it. Never settle one by what the code or an underlying tool happens to do, and never leave one to a
+  spec, since no package keeps one.
 
 ## Requirements
 
@@ -59,12 +60,14 @@ A package with an executable keeps requirements, for the executable only, and no
   without hyphens. The area is `ALL` for what holds for everything the package does, or one word for a feature. A
   criterion's ID adds a dot and a number, such as `GIT-LIST-001.2`.
 - **Who relies on them:** the people and scripts that run the package's executable. Never name a project.
-- **Terms:** the package's `GLOSSARY.md`.
+- **Terms:** a term that only one requirement uses goes in that requirement's Definitions. Any other goes in the package's
+  `GLOSSARY.md`. Change that file through `/requirements:write-requirement`, also when no requirement changes.
 - **Interface:** say in words what a caller asks and what it learns, failures included. Never name an export, a type or
   an error tag. Those are the interface, which the delivery settles, although a caller would have to be told before one
   changed.
 - **Template:** the sections of `requirements:requirement-writing`, then an optional `## Examples` table that gives the
-  right answer for named cases. An example states no obligation of its own: a criterion already decides its answer.
+  right answer for named cases. An example states no obligation of its own: a criterion already decides its answer. That
+  repetition is its purpose, so take no proposal to cut an example because a criterion states the same.
 
 ## Tests
 

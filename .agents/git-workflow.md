@@ -21,7 +21,7 @@ Every pull request is **routine** or **needs a person**. When unsure, it needs a
   the oxlint, TypeScript, dprint, Fallow, Vitest, lint-staged, changesets, Renovate or pnpm workspace configuration, a
   root `package.json` script, or the rules in `AGENTS.md` or `.agents/`;
 - changes the `version` of an existing package;
-- adds, changes or retires a requirement, since merging it accepts it;
+- adds, changes or retires a requirement, or changes a package's `GLOSSARY.md`, since merging it accepts it;
 - accepts a gap in the tests of a requirement's acceptance criterion;
 - adds a spec to a package.
 
